@@ -1,0 +1,8 @@
+{
+  "name": "POLCO Price Label Generator",
+  "description": "Generate and print exact-dimension A4 retail offer and rack price labels for POLCO shops.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
