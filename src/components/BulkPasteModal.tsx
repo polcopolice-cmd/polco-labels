@@ -55,26 +55,6 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
     onClose();
   };
 
-  const handleLoadExample = () => {
-    if (mode === 'offer') {
-      setRawText(
-        [
-          'Sugar 1kg, PLC-501, 25.00, 19.50, 31/12/2026',
-          'Cooking Oil 2L, PLC-502, 110.00, 89.00, 31/12/2026',
-          '145.00, 119.00, 2026-12-25',
-        ].join('\n')
-      );
-    } else {
-      setRawText(
-        [
-          '48.00',
-          'Condensed Milk 390g, 26.50',
-          'Mineral Water 1.5L, PLC-3110, 12.00',
-        ].join('\n')
-      );
-    }
-  };
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 no-print"
@@ -116,13 +96,6 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
             <label htmlFor="bulk-paste-textarea" className="text-xs font-semibold text-slate-700">
               Paste rows (comma, tab, or pipe separated)
             </label>
-            <button
-              type="button"
-              onClick={handleLoadExample}
-              className="text-xs font-semibold text-slate-700 hover:text-slate-900 underline cursor-pointer"
-            >
-              Insert Example Rows
-            </button>
           </div>
           <textarea
             id="bulk-paste-textarea"
@@ -132,8 +105,8 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
             onChange={(e) => setRawText(e.target.value)}
             placeholder={
               mode === 'offer'
-                ? 'Basmati Rice 5kg, PLC-1042, 185.00, 149.00, 31/12/2026\n240.00, 195.50, 25/12/2026'
-                : '48.00\nCondensed Milk 390g, 26.50\nMineral Water 1.5L, PLC-3110, 12.00'
+                ? 'WAS Price, NOW Price, DD/MM/YYYY\nItem Name, Product Code, WAS Price, NOW Price, DD/MM/YYYY'
+                : 'Price\nItem Name, Price\nItem Name, Product Code, Price'
             }
             className="w-full rounded-lg border border-slate-300 bg-white p-3 text-sm font-code text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
           />

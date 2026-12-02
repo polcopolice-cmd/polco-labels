@@ -16,8 +16,8 @@ import type {
  * - Gap: 4mm -> 3 cols (160.4mm <= 190mm) x 3 rows (236.6mm <= 277mm) = 9 labels/sheet
  *
  * Rack Price Labels:
- * - Physical size: 1in x 0.5in (25.4mm x 12.7mm)
- * - Gap: 2mm -> 7 cols (189.8mm <= 190mm) x 18 rows (262.6mm <= 277mm) = 126 labels/sheet
+ * - Physical size: 1.5in x 1in (38.1mm x 25.4mm)
+ * - Gap: 2mm -> 4 cols (158.4mm <= 190mm) x 10 rows (272mm <= 277mm) = 40 labels/sheet
  */
 export const A4_SPEC = {
   pageWidthMm: 210,
@@ -32,12 +32,12 @@ export const A4_SPEC = {
     perPage: 9,
   },
   rack: {
-    widthIn: 1,
-    heightIn: 0.5,
+    widthIn: 1.5,
+    heightIn: 1,
     gapMm: 2,
-    columns: 7,
-    rows: 18,
-    perPage: 126,
+    columns: 4,
+    rows: 10,
+    perPage: 40,
   },
 } as const;
 

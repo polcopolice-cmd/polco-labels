@@ -109,9 +109,8 @@ export interface RackLabelTypography {
 }
 
 /**
- * Computes responsive font-size classes for a 1in x 0.5in rack label.
- * When itemName is blank, uses larger standalone price sizing.
- * When itemName is present, scales long names down to fit above the price without overflowing.
+ * Computes responsive font-size classes for a 1.5in x 1in rack label.
+ * Uses large, high-visibility fonts for shelf readability while preventing overflow.
  */
 export function getRackLabelTypography(
   itemName: string,
@@ -122,10 +121,11 @@ export function getRackLabelTypography(
   const priceLen = formattedPrice.length;
 
   if (!hasItemName) {
-    let priceClass = 'text-[7.2pt]';
-    if (priceLen <= 6) priceClass = 'text-[12pt]';
-    else if (priceLen <= 9) priceClass = 'text-[10pt]';
-    else if (priceLen <= 12) priceClass = 'text-[8.5pt]';
+    let priceClass = 'text-[10.5pt]';
+    if (priceLen <= 5) priceClass = 'text-[22pt]';
+    else if (priceLen <= 8) priceClass = 'text-[17.5pt]';
+    else if (priceLen <= 10) priceClass = 'text-[15.5pt]';
+    else if (priceLen <= 13) priceClass = 'text-[12.5pt]';
 
     return {
       hasItemName: false,
@@ -135,16 +135,17 @@ export function getRackLabelTypography(
   }
 
   const nameLen = trimmedName.length;
-  let itemNameClass = 'text-[4.2pt] leading-[1.05]';
-  if (nameLen <= 13) itemNameClass = 'text-[6.8pt] leading-[1.08]';
-  else if (nameLen <= 20) itemNameClass = 'text-[5.8pt] leading-[1.08]';
-  else if (nameLen <= 30) itemNameClass = 'text-[5.1pt] leading-[1.06]';
-  else if (nameLen <= 42) itemNameClass = 'text-[4.6pt] leading-[1.05]';
+  let itemNameClass = 'text-[6.8pt] leading-[1.05]';
+  if (nameLen <= 14) itemNameClass = 'text-[11pt] leading-[1.12]';
+  else if (nameLen <= 22) itemNameClass = 'text-[9.5pt] leading-[1.1]';
+  else if (nameLen <= 32) itemNameClass = 'text-[8.5pt] leading-[1.08]';
+  else if (nameLen <= 44) itemNameClass = 'text-[7.5pt] leading-[1.06]';
 
-  let priceClass = 'text-[6.8pt]';
-  if (priceLen <= 6) priceClass = 'text-[10.5pt]';
-  else if (priceLen <= 9) priceClass = 'text-[9.2pt]';
-  else if (priceLen <= 12) priceClass = 'text-[7.8pt]';
+  let priceClass = 'text-[10pt]';
+  if (priceLen <= 5) priceClass = 'text-[19pt]';
+  else if (priceLen <= 8) priceClass = 'text-[16pt]';
+  else if (priceLen <= 10) priceClass = 'text-[14.5pt]';
+  else if (priceLen <= 13) priceClass = 'text-[12pt]';
 
   return {
     hasItemName: true,

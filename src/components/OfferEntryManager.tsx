@@ -135,7 +135,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
               Offer Label Entries
             </h2>
             <p className="text-sm text-slate-600 mt-0.5">
-              2&quot; × 3&quot; red promotional labels. Press Enter in any field to move quickly to the next.
+              2&quot; × 3&quot; red labels. Optional item name appears on the label; product code is for reference only.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -294,7 +294,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                           onKeyDown={(e) =>
                             handleFieldEnter(e, entry, index, 'itemName')
                           }
-                          placeholder="e.g. Basmati Rice 5kg"
+                          placeholder="Enter item name"
                           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
                         />
                       </div>
@@ -319,7 +319,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                           onKeyDown={(e) =>
                             handleFieldEnter(e, entry, index, 'productCode')
                           }
-                          placeholder="e.g. PLC-1042"
+                          placeholder="Enter product code"
                           className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-code text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
                         />
                       </div>

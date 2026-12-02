@@ -80,9 +80,9 @@ test('validateRackEntry requires Rack Price while item name/code remain optional
   assert.equal(isRackEntryValid(invalidRack), false);
 });
 
-test('A4 pagination fits 9 offer labels per page and 126 rack labels per page', () => {
+test('A4 pagination fits 9 offer labels per page and 40 rack labels per page', () => {
   assert.equal(A4_SPEC.offer.perPage, 9);
-  assert.equal(A4_SPEC.rack.perPage, 126);
+  assert.equal(A4_SPEC.rack.perPage, 40);
 
   const offers10: OfferLabelEntry[] = Array.from({ length: 10 }, (_, i) => ({
     id: `o-${i}`,
@@ -93,30 +93,30 @@ test('A4 pagination fits 9 offer labels per page and 126 rack labels per page', 
     expiryDate: '2026-12-31',
   }));
 
-  const racks127: RackLabelEntry[] = Array.from({ length: 127 }, (_, i) => ({
+  const racks41: RackLabelEntry[] = Array.from({ length: 41 }, (_, i) => ({
     id: `r-${i}`,
     itemName: '',
     productCode: '',
     rackPrice: `${10 + i}.00`,
   }));
 
-  const allPages = buildA4Pages(offers10, racks127, 'all');
+  const allPages = buildA4Pages(offers10, racks41, 'all');
   assert.equal(allPages.length, 4);
   assert.equal(allPages[0].type, 'offer');
   assert.equal(allPages[0].items.length, 9);
   assert.equal(allPages[1].type, 'offer');
   assert.equal(allPages[1].items.length, 1);
   assert.equal(allPages[2].type, 'rack');
-  assert.equal(allPages[2].items.length, 126);
+  assert.equal(allPages[2].items.length, 40);
   assert.equal(allPages[3].type, 'rack');
   assert.equal(allPages[3].items.length, 1);
 
-  const offerSummary = calculatePrintSummary(offers10, racks127, 'offer');
+  const offerSummary = calculatePrintSummary(offers10, racks41, 'offer');
   assert.equal(offerSummary.totalLabels, 10);
   assert.equal(offerSummary.totalPages, 2);
 
-  const rackSummary = calculatePrintSummary(offers10, racks127, 'rack');
-  assert.equal(rackSummary.totalLabels, 127);
+  const rackSummary = calculatePrintSummary(offers10, racks41, 'rack');
+  assert.equal(rackSummary.totalLabels, 41);
   assert.equal(rackSummary.totalPages, 2);
 });
 
@@ -198,24 +198,27 @@ test('duplicated entries receive new IDs and remain independent copies', () => {
   assert.equal(origRack.rackPrice, '45.00');
 });
 
-test('getRackLabelTypography scales item name and price cleanly for 1in x 0.5in rack labels', () => {
+test('getRackLabelTypography scales item name and price cleanly for 1.5in x 1in large rack labels', () => {
   const blankName = getRackLabelTypography('   ', 'MVR 48.00');
   assert.equal(blankName.hasItemName, false);
   assert.equal(blankName.itemNameClass, '');
-  assert.equal(blankName.priceClass, 'text-[10pt]');
+  assert.equal(blankName.priceClass, 'text-[15.5pt]');
+
+  const shortBlankName = getRackLabelTypography('', '48.00');
+  assert.equal(shortBlankName.priceClass, 'text-[22pt]');
 
   const shortName = getRackLabelTypography('Tea Bags', 'MVR 48.00');
   assert.equal(shortName.hasItemName, true);
-  assert.match(shortName.itemNameClass, /6\.8pt/);
-  assert.equal(shortName.priceClass, 'text-[9.2pt]');
+  assert.match(shortName.itemNameClass, /11pt/);
+  assert.equal(shortName.priceClass, 'text-[14.5pt]');
 
   const longName = getRackLabelTypography(
     'Organic Extra Virgin Cold Pressed Coconut Oil 500ml',
     'MVR 195.50'
   );
   assert.equal(longName.hasItemName, true);
-  assert.match(longName.itemNameClass, /4\.2pt/);
-  assert.equal(longName.priceClass, 'text-[7.8pt]');
+  assert.match(longName.itemNameClass, /6\.8pt/);
+  assert.equal(longName.priceClass, 'text-[14.5pt]');
 });
 
 

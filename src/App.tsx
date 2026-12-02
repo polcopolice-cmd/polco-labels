@@ -264,7 +264,7 @@ export default function App() {
               onClick={() => setActiveSection('rack')}
               className={`hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 cursor-pointer pb-0.5 ${
                 activeSection === 'rack'
-                  ? 'text-slate-900 border-b-2 border-[#0038A8]'
+                  ? 'text-slate-900 border-b-2 border-slate-900'
                   : ''
               }`}
             >
@@ -404,7 +404,7 @@ export default function App() {
               onClick={() => setActiveSection('rack')}
               className={`group flex items-center justify-between gap-4 rounded-xl border p-5 text-left transition-colors cursor-pointer ${
                 activeSection === 'rack'
-                  ? 'bg-white border-[#0038A8] ring-2 ring-[#0038A8]/15'
+                  ? 'bg-white border-slate-900 ring-2 ring-slate-900/15'
                   : 'bg-white border-slate-200 hover:border-slate-300'
               }`}
             >
@@ -412,8 +412,8 @@ export default function App() {
                 <div
                   className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl transition-colors ${
                     activeSection === 'rack'
-                      ? 'bg-[#0038A8] text-white'
-                      : 'bg-blue-50 text-[#0038A8]'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-900'
                   }`}
                 >
                   <Layers className="h-6 w-6" aria-hidden="true" />
@@ -423,7 +423,7 @@ export default function App() {
                     RACK PRICE LABELS
                   </span>
                   <span className="mt-0.5 block text-xs text-slate-600 tabular-nums">
-                    1&quot; × 0.5&quot; · White &amp; Royal Blue · 126 per A4 page
+                    1.5&quot; × 1&quot; · Black &amp; White · 40 per A4 page
                   </span>
                 </div>
               </div>
@@ -457,7 +457,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => triggerPrint('rack')}
-                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#0038A8] bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-900 bg-slate-100 border border-slate-300 rounded-lg hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Printer className="h-4 w-4" aria-hidden="true" />
                 Print Rack Labels ({rackSummary.totalPages} {rackSummary.totalPages === 1 ? 'page' : 'pages'})
@@ -575,7 +575,7 @@ export default function App() {
             A4 Exact-Dimension Printing Settings
           </h2>
           <p className="mt-1 text-sm text-slate-600">
-            To print Offer Labels at exactly 2&quot; × 3&quot; and Rack Labels at exactly 1&quot; × 0.5&quot; on A4 paper in Chrome or Edge on Windows:
+            To print Offer Labels at exactly 2&quot; × 3&quot; and Rack Labels at exactly 1.5&quot; × 1&quot; on A4 paper in Chrome or Edge on Windows:
           </p>
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-sm">
             <div className="border-t border-slate-100 pt-3">
