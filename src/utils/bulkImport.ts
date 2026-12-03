@@ -63,9 +63,10 @@ function splitLineColumns(line: string): string[] {
 /**
  * Parses pasted lines into OfferLabelEntry items.
  * Supported column layouts per line (comma, tab, or pipe separated):
- * - 3 columns: WAS, NOW, Expiry
- * - 4 columns: Item Name, WAS, NOW, Expiry
- * - 5 columns: Item Name, Product Code, WAS, NOW, Expiry
+ * - 2 columns: WAS, NOW
+ * - 3 columns: WAS, NOW, Expiry OR Item Name, WAS, NOW
+ * - 4 columns: Item Name, WAS, NOW, Expiry OR Item Name, Product Code, WAS, NOW
+ * - 5 columns: Item Name, Product Code, WAS, NOW, Expiry (Expiry may be empty)
  */
 export function parseBulkOfferText(text: string): BulkOfferParseResult {
   const lines = text.split(/\r?\n/);
@@ -83,24 +84,43 @@ export function parseBulkOfferText(text: string): BulkOfferParseResult {
     let nowRaw = '';
     let expiryRaw = '';
 
-    if (cols.length === 3) {
-      [wasRaw, nowRaw, expiryRaw] = cols;
+    if (cols.length === 2) {
+      [wasRaw, nowRaw] = cols;
+    } else if (cols.length === 3) {
+      const thirdIsDate = normalizeDateInput(cols[2]) !== null;
+      if (thirdIsDate || parsePriceValue(cols[0]) !== null) {
+        [wasRaw, nowRaw, expiryRaw] = cols;
+      } else {
+        [itemName, wasRaw, nowRaw] = cols;
+      }
     } else if (cols.length === 4) {
-      [itemName, wasRaw, nowRaw, expiryRaw] = cols;
+      const fourthIsDate = normalizeDateInput(cols[3]) !== null;
+      if (fourthIsDate) {
+        [itemName, wasRaw, nowRaw, expiryRaw] = cols;
+      } else if (
+        parsePriceValue(cols[2]) !== null &&
+        parsePriceValue(cols[3]) !== null
+      ) {
+        [itemName, productCode, wasRaw, nowRaw] = cols;
+      } else {
+        [itemName, wasRaw, nowRaw, expiryRaw] = cols;
+      }
     } else if (cols.length >= 5) {
       [itemName, productCode, wasRaw, nowRaw, expiryRaw] = cols;
     } else {
       errors.push({
         lineNumber: idx + 1,
         raw: trimmed,
-        reason: 'Expected 3 to 5 columns (WAS, NOW, Expiry or Item, Code, WAS, NOW, Expiry)',
+        reason:
+          'Expected 2 to 5 columns (WAS, NOW[, Expiry] or Item, Code, WAS, NOW[, Expiry])',
       });
       return;
     }
 
     const wasNum = parsePriceValue(wasRaw);
     const nowNum = parsePriceValue(nowRaw);
-    const normalizedDate = normalizeDateInput(expiryRaw);
+    const hasExpiry = expiryRaw.trim().length > 0;
+    const normalizedDate = hasExpiry ? normalizeDateInput(expiryRaw) : '';
 
     if (wasNum === null) {
       errors.push({
@@ -118,7 +138,7 @@ export function parseBulkOfferText(text: string): BulkOfferParseResult {
       });
       return;
     }
-    if (!normalizedDate) {
+    if (hasExpiry && !normalizedDate) {
       errors.push({
         lineNumber: idx + 1,
         raw: trimmed,
@@ -133,7 +153,7 @@ export function parseBulkOfferText(text: string): BulkOfferParseResult {
       productCode,
       wasPrice: wasNum.toFixed(2),
       nowPrice: nowNum.toFixed(2),
-      expiryDate: normalizedDate,
+      expiryDate: normalizedDate ?? '',
     });
   });
 

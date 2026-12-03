@@ -52,7 +52,8 @@ export const OfferLabelCard: React.FC<OfferLabelCardProps> = ({
       ? 'MVR --.--'
       : '--.--';
 
-  const formattedExpiry = formatExpiryDate(entry.expiryDate);
+  const trimmedExpiry = entry.expiryDate.trim();
+  const formattedExpiry = trimmedExpiry ? formatExpiryDate(trimmedExpiry) : '';
   const trimmedName = entry.itemName.trim();
 
   return (
@@ -133,12 +134,19 @@ export const OfferLabelCard: React.FC<OfferLabelCardProps> = ({
           </div>
         </div>
 
-        {/* Bottom Expiry Date */}
-        <div className="pt-[0.04in] pb-[0.01in] text-center">
-          <p className="font-label-sans text-[8pt] font-semibold tracking-[0.02em] text-white tabular-nums leading-tight">
-            Expiry: {formattedExpiry}
-          </p>
-        </div>
+        {/* Bottom Expiry Date (rendered only when provided) */}
+        {formattedExpiry ? (
+          <div className="pt-[0.04in] pb-[0.01in] text-center">
+            <p
+              data-testid="offer-label-expiry"
+              className="font-label-sans text-[8pt] font-semibold tracking-[0.02em] text-white tabular-nums leading-tight"
+            >
+              Expiry: {formattedExpiry}
+            </p>
+          </div>
+        ) : (
+          <div className="pt-[0.04in]" aria-hidden="true" />
+        )}
       </div>
     </div>
   );

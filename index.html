@@ -15,8 +15,21 @@
       href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,600;1,700;1,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('polco_ui_theme_v1') === 'light' ? 'light' : 'dark';
+          var r = document.documentElement;
+          r.dataset.theme = t;
+          r.classList.add(t);
+          r.style.colorScheme = t;
+        } catch (e) {
+          document.documentElement.dataset.theme = 'dark';
+        }
+      })();
+    </script>
   </head>
-  <body class="bg-[#F8FAFC] text-slate-900 antialiased">
+  <body class="antialiased selection:bg-[#E1262F]/30">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

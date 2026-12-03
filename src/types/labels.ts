@@ -8,7 +8,7 @@ export interface OfferLabelEntry {
   productCode: string;
   wasPrice: string;
   nowPrice: string;
-  expiryDate: string; // YYYY-MM-DD
+  expiryDate: string; // Optional YYYY-MM-DD
 }
 
 export interface RackLabelEntry {
@@ -22,6 +22,16 @@ export interface LabelSettings {
   showCurrencySymbol: boolean;
   showCutGuides: boolean;
   showReferenceOnOfferLabel: boolean;
+}
+
+export interface LabelTemplate {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  offers: OfferLabelEntry[];
+  racks: RackLabelEntry[];
+  settings: LabelSettings;
 }
 
 export interface OfferValidationErrors {

@@ -34,8 +34,8 @@ test('formatExpiryDate converts YYYY-MM-DD to DD/MM/YYYY', () => {
   assert.equal(formatExpiryDate(''), '--/--/----');
 });
 
-test('validateOfferEntry requires WAS, NOW, and Expiry while item name/code remain optional', () => {
-  const validOffer: OfferLabelEntry = {
+test('validateOfferEntry requires WAS and NOW while item name, code, and expiry remain optional', () => {
+  const validOfferWithExpiry: OfferLabelEntry = {
     id: 'o1',
     itemName: '',
     productCode: '',
@@ -43,7 +43,17 @@ test('validateOfferEntry requires WAS, NOW, and Expiry while item name/code rema
     nowPrice: '149.00',
     expiryDate: '2026-12-31',
   };
-  assert.equal(isOfferEntryValid(validOffer), true);
+  assert.equal(isOfferEntryValid(validOfferWithExpiry), true);
+
+  const validOfferNoExpiry: OfferLabelEntry = {
+    id: 'o1b',
+    itemName: 'Rice',
+    productCode: '',
+    wasPrice: '199.00',
+    nowPrice: '149.00',
+    expiryDate: '',
+  };
+  assert.equal(isOfferEntryValid(validOfferNoExpiry), true);
 
   const invalidOffer: OfferLabelEntry = {
     id: 'o2',
@@ -51,7 +61,7 @@ test('validateOfferEntry requires WAS, NOW, and Expiry while item name/code rema
     productCode: 'R1',
     wasPrice: '',
     nowPrice: '0',
-    expiryDate: '',
+    expiryDate: 'bad-date',
   };
   const errors = validateOfferEntry(invalidOffer);
   assert.ok(errors.wasPrice);
@@ -221,4 +231,184 @@ test('getRackLabelTypography scales item name and price cleanly for 1.5in x 1in 
   assert.equal(longName.priceClass, 'text-[14.5pt]');
 });
 
+import {
+  cloneTemplateWorkspace,
+  deleteTemplateFromList,
+  loadSavedTemplates,
+  persistSavedTemplates,
+  saveTemplateToList,
+} from './templates';
+import {
+  getNextOfferTarget,
+  getNextRackTarget,
+  shouldNavigateHorizontally,
+} from './keyboardNav';
+
+test('parseBulkOfferText supports optional expiry date in 2, 3, and 4 column formats', () => {
+  const input = [
+    '99.00, 79.00',
+    'Green Tea, 45.00, 32.00',
+    'Instant Coffee, IC-12, 120.00, 95.00',
+  ].join('\n');
+
+  const result = parseBulkOfferText(input);
+  assert.equal(result.errors.length, 0);
+  assert.equal(result.entries.length, 3);
+  assert.equal(result.entries[0].wasPrice, '99.00');
+  assert.equal(result.entries[0].expiryDate, '');
+  assert.equal(result.entries[1].itemName, 'Green Tea');
+  assert.equal(result.entries[1].expiryDate, '');
+  assert.equal(result.entries[2].productCode, 'IC-12');
+  assert.equal(result.entries[2].nowPrice, '95.00');
+});
+
+test('Label Templates save, update by name, persist to storage, clone with fresh IDs, and delete', () => {
+  const storeMap = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => storeMap.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      storeMap.set(k, v);
+    },
+  };
+
+  const offer: OfferLabelEntry = {
+    id: 'offer-1700000000000-1',
+    itemName: 'Offer Tea',
+    productCode: 'T10',
+    wasPrice: '55.00',
+    nowPrice: '42.00',
+    expiryDate: '',
+  };
+  const rack: RackLabelEntry = {
+    id: 'rack-1700000000000-1',
+    itemName: 'Rack Coffee',
+    productCode: 'C20',
+    rackPrice: '65.00',
+  };
+  const settings = {
+    showCurrencySymbol: true,
+    showCutGuides: false,
+    showReferenceOnOfferLabel: false,
+  };
+
+  const firstSave = saveTemplateToList([], 'Weekend Promo', {
+    offers: [offer],
+    racks: [rack],
+    settings,
+  });
+  assert.equal(firstSave.replaced, false);
+  assert.equal(firstSave.templates.length, 1);
+
+  persistSavedTemplates(firstSave.templates, mockStorage);
+  const loaded = loadSavedTemplates(mockStorage);
+  assert.equal(loaded.length, 1);
+  assert.equal(loaded[0].name, 'Weekend Promo');
+
+  const cloned = cloneTemplateWorkspace(loaded[0]);
+  assert.notEqual(cloned.offers[0].id, offer.id);
+  assert.notEqual(cloned.racks[0].id, rack.id);
+  assert.match(cloned.offers[0].id, /^offer-\d{13}-/);
+  assert.match(cloned.racks[0].id, /^rack-\d{13}-/);
+  assert.equal(cloned.settings.showCutGuides, false);
+
+  const updated = saveTemplateToList(loaded, 'weekend promo', {
+    offers: [],
+    racks: [rack],
+    settings,
+  });
+  assert.equal(updated.replaced, true);
+  assert.equal(updated.templates.length, 1);
+  assert.equal(updated.templates[0].offers.length, 0);
+
+  const afterDelete = deleteTemplateFromList(updated.templates, updated.saved.id);
+  assert.equal(afterDelete.length, 0);
+});
+
+test('Arrow-key navigation resolves horizontal boundaries and vertical/cross-card targets cleanly', () => {
+  assert.equal(
+    shouldNavigateHorizontally(
+      { type: 'text', value: 'abc', selectionStart: 0, selectionEnd: 0 },
+      'left'
+    ),
+    true
+  );
+  assert.equal(
+    shouldNavigateHorizontally(
+      { type: 'text', value: 'abc', selectionStart: 1, selectionEnd: 1 },
+      'left'
+    ),
+    false
+  );
+  assert.equal(
+    shouldNavigateHorizontally(
+      { type: 'text', value: 'abc', selectionStart: 3, selectionEnd: 3 },
+      'right'
+    ),
+    true
+  );
+  assert.equal(
+    shouldNavigateHorizontally(
+      { type: 'date', value: '2026-12-31', selectionStart: null, selectionEnd: null },
+      'right'
+    ),
+    false
+  );
+
+  assert.deepEqual(getNextOfferTarget(0, 2, 'itemName', 'ArrowDown'), {
+    index: 0,
+    field: 'wasPrice',
+  });
+  assert.deepEqual(getNextOfferTarget(0, 2, 'expiryDate', 'ArrowDown'), {
+    index: 1,
+    field: 'itemName',
+  });
+  assert.deepEqual(getNextOfferTarget(1, 2, 'productCode', 'ArrowUp'), {
+    index: 0,
+    field: 'expiryDate',
+  });
+  assert.deepEqual(getNextOfferTarget(0, 2, 'nowPrice', 'ArrowUp'), {
+    index: 0,
+    field: 'productCode',
+  });
+
+  assert.deepEqual(getNextRackTarget(0, 3, 'rackPrice', 'ArrowDown'), {
+    index: 1,
+    field: 'rackPrice',
+  });
+  assert.deepEqual(getNextRackTarget(1, 3, 'itemName', 'ArrowLeft'), {
+    index: 0,
+    field: 'rackPrice',
+  });
+  assert.equal(getNextRackTarget(0, 3, 'itemName', 'ArrowUp'), null);
+});
+
+import {
+  DEFAULT_THEME,
+  THEME_STORAGE_KEY,
+  loadSavedTheme,
+  persistTheme,
+} from './theme';
+
+test('Theme persistence defaults to dark mode and remembers light/dark selection', () => {
+  const storeMap = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => storeMap.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      storeMap.set(k, v);
+    },
+  };
+
+  assert.equal(DEFAULT_THEME, 'dark');
+  assert.equal(loadSavedTheme(mockStorage), 'dark');
+
+  persistTheme('light', mockStorage);
+  assert.equal(storeMap.get(THEME_STORAGE_KEY), 'light');
+  assert.equal(loadSavedTheme(mockStorage), 'light');
+
+  persistTheme('dark', mockStorage);
+  assert.equal(loadSavedTheme(mockStorage), 'dark');
+
+  storeMap.set(THEME_STORAGE_KEY, 'invalid-value');
+  assert.equal(loadSavedTheme(mockStorage), 'dark');
+});
 

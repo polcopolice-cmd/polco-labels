@@ -50,8 +50,8 @@ export function formatExpiryDate(isoDate: string): string {
 
 /**
  * Validates a single Offer Label entry.
- * Item Name and Product Code are strictly optional.
- * WAS Price, NOW Price, and Expiry Date are required.
+ * Item Name, Product Code, and Expiry Date are optional.
+ * WAS Price and NOW Price are required.
  */
 export function validateOfferEntry(entry: OfferLabelEntry): OfferValidationErrors {
   const errors: OfferValidationErrors = {};
@@ -68,9 +68,10 @@ export function validateOfferEntry(entry: OfferLabelEntry): OfferValidationError
     errors.nowPrice = 'Enter a valid price greater than 0';
   }
 
-  if (!entry.expiryDate.trim()) {
-    errors.expiryDate = 'Expiry date is required';
-  } else if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.expiryDate.trim())) {
+  if (
+    entry.expiryDate.trim() &&
+    !/^\d{4}-\d{2}-\d{2}$/.test(entry.expiryDate.trim())
+  ) {
     errors.expiryDate = 'Enter a valid date';
   }
 
