@@ -412,3 +412,122 @@ test('Theme persistence defaults to dark mode and remembers light/dark selection
   assert.equal(loadSavedTheme(mockStorage), 'dark');
 });
 
+import {
+  getNewArrivalTypography,
+  isNewArrivalEntryValid,
+  validateNewArrivalEntry,
+} from './formatting';
+import {
+  createDuplicatedNewArrival,
+  parseBulkNewArrivalText,
+} from './bulkImport';
+import { getNextNewArrivalTarget } from './keyboardNav';
+import type { NewArrivalLabelEntry } from '../types/labels';
+
+test('validateNewArrivalEntry requires price while item name and product code remain optional', () => {
+  const validNoName: NewArrivalLabelEntry = {
+    id: 'a1',
+    itemName: '',
+    productCode: '',
+    price: '125.00',
+  };
+  assert.equal(isNewArrivalEntryValid(validNoName), true);
+
+  const invalidZero: NewArrivalLabelEntry = {
+    id: 'a2',
+    itemName: 'Sneakers',
+    productCode: 'SN-01',
+    price: '0',
+  };
+  const errors = validateNewArrivalEntry(invalidZero);
+  assert.ok(errors.price);
+  assert.equal(isNewArrivalEntryValid(invalidZero), false);
+});
+
+test('getNewArrivalTypography scales 2in x 2in square label text cleanly', () => {
+  const blank = getNewArrivalTypography('   ', 'MVR 125.00');
+  assert.equal(blank.hasItemName, false);
+  assert.equal(blank.itemNameClass, '');
+  assert.equal(blank.priceClass, 'text-[14pt]');
+
+  const shortItem = getNewArrivalTypography('Cotton Kurta', 'MVR 125.00');
+  assert.equal(shortItem.hasItemName, true);
+  assert.match(shortItem.itemNameClass, /11pt/);
+  assert.equal(shortItem.priceClass, 'text-[13.5pt]');
+
+  const longItem = getNewArrivalTypography(
+    'Limited Edition Artisan Leather Crossbody Bag Summer Collection',
+    'MVR 1,290.00'
+  );
+  assert.equal(longItem.hasItemName, true);
+  assert.match(longItem.itemNameClass, /7\.5pt/);
+  assert.equal(longItem.priceClass, 'text-[11.5pt]');
+});
+
+test('A4 pagination fits 15 2in x 2in New Arrival labels per page and combines in all scope', () => {
+  assert.equal(A4_SPEC.newArrival.widthIn, 2);
+  assert.equal(A4_SPEC.newArrival.heightIn, 2);
+  assert.equal(A4_SPEC.newArrival.perPage, 15);
+
+  const arrivals16: NewArrivalLabelEntry[] = Array.from({ length: 16 }, (_, i) => ({
+    id: `arrival-${i}`,
+    itemName: `New Item ${i + 1}`,
+    productCode: `NA-${i + 1}`,
+    price: `${50 + i}.00`,
+  }));
+
+  const pages = buildA4Pages([], [], 'newArrival', arrivals16);
+  assert.equal(pages.length, 2);
+  assert.equal(pages[0].type, 'newArrival');
+  assert.equal(pages[0].items.length, 15);
+  assert.equal(pages[1].type, 'newArrival');
+  assert.equal(pages[1].items.length, 1);
+
+  const combinedSummary = calculatePrintSummary([], [], 'all', arrivals16);
+  assert.equal(combinedSummary.newArrivalCount, 16);
+  assert.equal(combinedSummary.newArrivalPagesCount, 2);
+  assert.equal(combinedSummary.totalLabels, 16);
+  assert.equal(combinedSummary.totalPages, 2);
+});
+
+test('parseBulkNewArrivalText, duplicate, keyboard nav, and templates support New Arrival labels', () => {
+  const bulk = parseBulkNewArrivalText(
+    ['89.00', 'Summer Hat, 45.50', 'Linen Shirt, LS-9, 199', 'Bad Item, nope'].join('\n')
+  );
+  assert.equal(bulk.entries.length, 3);
+  assert.equal(bulk.errors.length, 1);
+  assert.equal(bulk.entries[0].price, '89.00');
+  assert.equal(bulk.entries[1].itemName, 'Summer Hat');
+  assert.equal(bulk.entries[2].productCode, 'LS-9');
+  assert.equal(bulk.entries[2].price, '199.00');
+
+  const copy = createDuplicatedNewArrival(bulk.entries[2]);
+  assert.notEqual(copy.id, bulk.entries[2].id);
+  assert.match(copy.id, /^arrival-\d{13}-/);
+
+  assert.deepEqual(getNextNewArrivalTarget(0, 2, 'price', 'ArrowRight'), {
+    index: 1,
+    field: 'itemName',
+  });
+  assert.deepEqual(getNextNewArrivalTarget(1, 2, 'itemName', 'ArrowUp'), {
+    index: 0,
+    field: 'itemName',
+  });
+
+  const saved = saveTemplateToList([], 'New Season Launch', {
+    offers: [],
+    racks: [],
+    newArrivals: [bulk.entries[2]],
+    settings: {
+      showCurrencySymbol: true,
+      showCutGuides: true,
+      showReferenceOnOfferLabel: false,
+    },
+  });
+  const cloned = cloneTemplateWorkspace(saved.saved);
+  assert.equal(cloned.newArrivals.length, 1);
+  assert.notEqual(cloned.newArrivals[0].id, bulk.entries[2].id);
+  assert.equal(cloned.newArrivals[0].itemName, 'Linen Shirt');
+});
+
+

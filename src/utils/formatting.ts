@@ -155,3 +155,72 @@ export function getRackLabelTypography(
   };
 }
 
+/**
+ * Validates a single New Arrival Label entry.
+ * Item Name and Product Code are optional.
+ * Price is required.
+ */
+export function validateNewArrivalEntry(entry: {
+  price: string;
+}): { price?: string } {
+  const errors: { price?: string } = {};
+
+  if (!entry.price.trim()) {
+    errors.price = 'Price is required';
+  } else if (parsePriceValue(entry.price) === null) {
+    errors.price = 'Enter a valid price greater than 0';
+  }
+
+  return errors;
+}
+
+export function isNewArrivalEntryValid(entry: { price: string }): boolean {
+  return Object.keys(validateNewArrivalEntry(entry)).length === 0;
+}
+
+export interface NewArrivalTypography {
+  hasItemName: boolean;
+  itemNameClass: string;
+  priceClass: string;
+}
+
+/**
+ * Computes responsive high-visibility typography classes for a 2in x 2in New Arrival label.
+ */
+export function getNewArrivalTypography(
+  itemName: string,
+  formattedPrice: string
+): NewArrivalTypography {
+  const trimmedName = itemName.trim();
+  const hasItemName = trimmedName.length > 0;
+  const nameLen = trimmedName.length;
+  const priceLen = formattedPrice.length;
+
+  let itemNameClass = '';
+  if (hasItemName) {
+    if (nameLen <= 18) itemNameClass = 'text-[11pt] leading-[1.16]';
+    else if (nameLen <= 30) itemNameClass = 'text-[9.5pt] leading-[1.14]';
+    else if (nameLen <= 44) itemNameClass = 'text-[8.5pt] leading-[1.12]';
+    else itemNameClass = 'text-[7.5pt] leading-[1.1]';
+  }
+
+  let priceClass = 'text-[11pt]';
+  if (!hasItemName) {
+    if (priceLen <= 6) priceClass = 'text-[24pt]';
+    else if (priceLen <= 9) priceClass = 'text-[15.5pt]';
+    else if (priceLen <= 11) priceClass = 'text-[14pt]';
+    else if (priceLen <= 14) priceClass = 'text-[12pt]';
+  } else {
+    if (priceLen <= 6) priceClass = 'text-[21pt]';
+    else if (priceLen <= 9) priceClass = 'text-[15pt]';
+    else if (priceLen <= 11) priceClass = 'text-[13.5pt]';
+    else if (priceLen <= 14) priceClass = 'text-[11.5pt]';
+    else priceClass = 'text-[10.5pt]';
+  }
+
+  return {
+    hasItemName,
+    itemNameClass,
+    priceClass,
+  };
+}

@@ -119,3 +119,37 @@ export function getNextRackTarget(
   }
   return index - 1 >= 0 ? { index: index - 1, field: 'rackPrice' } : null;
 }
+
+export type NewArrivalField = 'itemName' | 'productCode' | 'price';
+
+const NEW_ARRIVAL_ORDER: NewArrivalField[] = ['itemName', 'productCode', 'price'];
+
+export function getNextNewArrivalTarget(
+  index: number,
+  total: number,
+  field: NewArrivalField,
+  key: ArrowKey
+): { index: number; field: NewArrivalField } | null {
+  if (total <= 0 || index < 0 || index >= total) return null;
+
+  if (key === 'ArrowDown') {
+    return index + 1 < total ? { index: index + 1, field } : null;
+  }
+  if (key === 'ArrowUp') {
+    return index - 1 >= 0 ? { index: index - 1, field } : null;
+  }
+
+  const pos = NEW_ARRIVAL_ORDER.indexOf(field);
+  if (key === 'ArrowRight') {
+    if (pos < NEW_ARRIVAL_ORDER.length - 1) {
+      return { index, field: NEW_ARRIVAL_ORDER[pos + 1] };
+    }
+    return index + 1 < total ? { index: index + 1, field: 'itemName' } : null;
+  }
+
+  if (pos > 0) {
+    return { index, field: NEW_ARRIVAL_ORDER[pos - 1] };
+  }
+  return index - 1 >= 0 ? { index: index - 1, field: 'price' } : null;
+}
+

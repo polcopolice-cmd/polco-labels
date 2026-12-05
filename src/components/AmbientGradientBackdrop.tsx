@@ -14,46 +14,46 @@ export const AmbientGradientBackdrop: React.FC<AmbientGradientBackdropProps> = (
     <div
       aria-hidden="true"
       data-testid="ambient-gradient-backdrop"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden no-print transition-colors duration-500"
-      style={{ backgroundColor: isDark ? '#080B12' : '#F3F6FB' }}
+      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden no-print"
+      style={{ backgroundColor: isDark ? '#070B16' : '#ECF1FB' }}
     >
-      {/* Top-left orb: Deep Blue (Dark) / Soft Sky Blue (Light) */}
+      {/* Top-left orb: Sapphire Blue (Dark) / Sky Blue (Light) */}
       <div
-        className="animate-orb-1 absolute -top-28 -left-24 h-[340px] w-[340px] sm:h-[540px] sm:w-[540px] rounded-full blur-[72px] md:blur-[125px] transition-colors duration-700"
+        className="animate-orb-1 absolute -top-24 -left-16 h-[420px] w-[420px] sm:h-[640px] sm:w-[640px] rounded-full blur-3xl"
         style={{
           background: isDark
-            ? 'radial-gradient(circle at 40% 40%, rgba(37, 99, 235, 0.4), rgba(30, 64, 175, 0.16) 65%, transparent 100%)'
-            : 'radial-gradient(circle at 40% 40%, rgba(125, 211, 252, 0.68), rgba(147, 197, 253, 0.28) 65%, transparent 100%)',
+            ? 'radial-gradient(circle at 44% 44%, rgba(37, 99, 235, 0.56) 0%, rgba(29, 78, 216, 0.28) 46%, transparent 74%)'
+            : 'radial-gradient(circle at 44% 44%, rgba(96, 165, 250, 0.62) 0%, rgba(147, 197, 253, 0.34) 48%, transparent 74%)',
         }}
       />
 
       {/* Top-right orb: Indigo / Violet (Dark) / Soft Lavender (Light) */}
       <div
-        className="animate-orb-2 absolute -top-16 -right-24 h-[360px] w-[360px] sm:h-[560px] sm:w-[560px] rounded-full blur-[76px] md:blur-[130px] transition-colors duration-700"
+        className="animate-orb-2 absolute -top-12 right-[-6%] h-[420px] w-[420px] sm:h-[660px] sm:w-[660px] rounded-full blur-3xl"
         style={{
           background: isDark
-            ? 'radial-gradient(circle at 55% 45%, rgba(124, 58, 237, 0.35), rgba(79, 70, 229, 0.18) 65%, transparent 100%)'
-            : 'radial-gradient(circle at 55% 45%, rgba(196, 181, 253, 0.64), rgba(221, 214, 254, 0.28) 65%, transparent 100%)',
+            ? 'radial-gradient(circle at 54% 44%, rgba(124, 58, 237, 0.50) 0%, rgba(79, 70, 229, 0.26) 48%, transparent 74%)'
+            : 'radial-gradient(circle at 54% 44%, rgba(167, 139, 250, 0.56) 0%, rgba(221, 214, 254, 0.32) 48%, transparent 74%)',
         }}
       />
 
-      {/* Bottom-left orb: Teal (Dark) / Soft Mint (Light) */}
+      {/* Mid-canvas ambient orb: Royal Indigo-Blue (Dark) / Periwinkle (Light) so center glass panels catch luminous color */}
       <div
-        className="animate-orb-3 absolute -bottom-28 left-[6%] h-[320px] w-[360px] sm:h-[500px] sm:w-[580px] rounded-full blur-[76px] md:blur-[130px] transition-colors duration-700"
+        className="animate-orb-4 absolute top-[24%] left-[22%] h-[360px] w-[420px] sm:h-[560px] sm:w-[680px] rounded-full blur-3xl"
         style={{
           background: isDark
-            ? 'radial-gradient(circle at 45% 55%, rgba(13, 148, 136, 0.32), rgba(15, 118, 110, 0.14) 65%, transparent 100%)'
-            : 'radial-gradient(circle at 45% 55%, rgba(153, 246, 228, 0.62), rgba(167, 243, 208, 0.25) 65%, transparent 100%)',
+            ? 'radial-gradient(circle at 50% 50%, rgba(59, 130, 246, 0.34) 0%, rgba(79, 70, 229, 0.18) 50%, transparent 76%)'
+            : 'radial-gradient(circle at 50% 50%, rgba(129, 140, 248, 0.38) 0%, rgba(191, 219, 254, 0.22) 52%, transparent 76%)',
         }}
       />
 
-      {/* Center-right orb: Deep Indigo-Blue blend (Dark) / Soft Periwinkle (Light) */}
+      {/* Lower-left / bottom-right orb: Deep Teal (Dark) / Soft Mint (Light) */}
       <div
-        className="animate-orb-4 hidden sm:block absolute bottom-[8%] right-[8%] h-[420px] w-[480px] rounded-full blur-[120px] transition-colors duration-700"
+        className="animate-orb-3 absolute -bottom-24 left-[10%] sm:left-[18%] h-[380px] w-[420px] sm:h-[580px] sm:w-[680px] rounded-full blur-3xl"
         style={{
           background: isDark
-            ? 'radial-gradient(circle at 50% 50%, rgba(67, 56, 202, 0.24), rgba(15, 23, 42, 0.08) 70%, transparent 100%)'
-            : 'radial-gradient(circle at 50% 50%, rgba(165, 180, 252, 0.42), rgba(191, 219, 254, 0.16) 70%, transparent 100%)',
+            ? 'radial-gradient(circle at 48% 54%, rgba(20, 184, 166, 0.42) 0%, rgba(13, 148, 136, 0.20) 48%, transparent 74%)'
+            : 'radial-gradient(circle at 48% 54%, rgba(94, 234, 212, 0.54) 0%, rgba(167, 243, 208, 0.28) 50%, transparent 74%)',
         }}
       />
     </div>

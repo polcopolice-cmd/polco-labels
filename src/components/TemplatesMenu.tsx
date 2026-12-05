@@ -119,10 +119,10 @@ export const TemplatesMenu: React.FC<TemplatesMenuProps> = ({
         {open && (
           <motion.div
             data-testid="templates-dropdown-panel"
-            initial={{ opacity: 0, y: -6, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
-            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -3 }}
+            transition={{ duration: 0.1, ease: [0.16, 1, 0.3, 1] }}
             style={
               typeof window !== 'undefined' &&
               window.innerWidth < 640 &&
@@ -171,7 +171,7 @@ export const TemplatesMenu: React.FC<TemplatesMenuProps> = ({
               </div>
               {!hasEntries && (
                 <p className="mt-2 text-[11px] text-[var(--text-muted)]">
-                  Add at least one Offer or Rack label to save a template.
+                  Add at least one label to save a template.
                 </p>
               )}
               {feedback && (
@@ -211,6 +211,11 @@ export const TemplatesMenu: React.FC<TemplatesMenuProps> = ({
                         <span className="block text-[11px] text-[var(--text-muted)] tabular-nums mt-0.5">
                           {tpl.offers.length} {tpl.offers.length === 1 ? 'offer' : 'offers'} ·{' '}
                           {tpl.racks.length} {tpl.racks.length === 1 ? 'rack' : 'racks'}
+                          {tpl.newArrivals?.length
+                            ? ` · ${tpl.newArrivals.length} ${
+                                tpl.newArrivals.length === 1 ? 'new arrival' : 'new arrivals'
+                              }`
+                            : ''}
                         </span>
                       </button>
 

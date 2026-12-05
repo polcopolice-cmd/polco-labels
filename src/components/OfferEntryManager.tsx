@@ -262,8 +262,8 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                     data-testid={`offer-entry-card-${index + 1}`}
                     className={`rounded-2xl liquid-glass-card transition-colors p-4 sm:p-5 ${
                       shouldShowErrors && hasErrors
-                        ? '!border-red-400/60 ring-1 ring-red-400/25'
-                        : 'hover:!border-[var(--glass-border-hover)]'
+                        ? 'border-red-400/60 ring-1 ring-red-400/25'
+                        : 'hover:border-[var(--glass-border-hover)]'
                     }`}
                   >
                     {/* Card Header */}
@@ -542,7 +542,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
             <div className="flex items-center gap-2.5 shrink-0">
               {offers.length > 0 && (
                 <div
-                  className="inline-flex items-center rounded-xl border border-[var(--subtle-pill-border)] bg-[var(--subtle-pill-bg)] p-0.5"
+                  className="inline-flex items-center rounded-xl liquid-glass-segmented p-0.5"
                   role="group"
                   aria-label="Zoom offer label preview"
                 >
@@ -589,7 +589,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
               Add an offer entry to see its live 2&quot; × 3&quot; label preview.
             </div>
           ) : (
-            <div className="mt-4 max-h-[680px] overflow-auto rounded-xl bg-[var(--stage-bg)] border border-[var(--stage-border)] p-4">
+            <div className="mt-4 max-h-[680px] overflow-auto rounded-xl liquid-glass-stage p-4">
               <div className="flex flex-wrap gap-4 justify-center sm:justify-start">
                 <AnimatePresence initial={false}>
                   {offers.map((entry, idx) => (

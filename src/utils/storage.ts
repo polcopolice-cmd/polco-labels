@@ -1,5 +1,6 @@
 import type {
   LabelSettings,
+  NewArrivalLabelEntry,
   OfferLabelEntry,
   RackLabelEntry,
 } from '../types/labels';
@@ -9,6 +10,7 @@ const STORAGE_KEY = 'polco_price_label_generator_v1';
 export interface StoredWorkspaceState {
   offers: OfferLabelEntry[];
   racks: RackLabelEntry[];
+  newArrivals: NewArrivalLabelEntry[];
   settings: LabelSettings;
   initialized: boolean;
 }
@@ -39,6 +41,15 @@ export function createEmptyRackEntry(): RackLabelEntry {
   };
 }
 
+export function createEmptyNewArrivalEntry(): NewArrivalLabelEntry {
+  return {
+    id: `arrival-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    itemName: '',
+    productCode: '',
+    price: '',
+  };
+}
+
 export function loadWorkspaceState(): StoredWorkspaceState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -46,6 +57,7 @@ export function loadWorkspaceState(): StoredWorkspaceState {
       return {
         offers: [],
         racks: [],
+        newArrivals: [],
         settings: DEFAULT_SETTINGS,
         initialized: true,
       };
@@ -55,6 +67,8 @@ export function loadWorkspaceState(): StoredWorkspaceState {
       typeof o?.id === 'string' && /^offer-\d{13}-/.test(o.id);
     const isUserCreatedRack = (r: RackLabelEntry) =>
       typeof r?.id === 'string' && /^rack-\d{13}-/.test(r.id);
+    const isUserCreatedNewArrival = (a: NewArrivalLabelEntry) =>
+      typeof a?.id === 'string' && /^arrival-\d{13}-/.test(a.id);
 
     const offers = Array.isArray(parsed.offers)
       ? parsed.offers.filter(isUserCreatedOffer)
@@ -62,10 +76,14 @@ export function loadWorkspaceState(): StoredWorkspaceState {
     const racks = Array.isArray(parsed.racks)
       ? parsed.racks.filter(isUserCreatedRack)
       : [];
+    const newArrivals = Array.isArray(parsed.newArrivals)
+      ? parsed.newArrivals.filter(isUserCreatedNewArrival)
+      : [];
 
     return {
       offers,
       racks,
+      newArrivals,
       settings: {
         ...DEFAULT_SETTINGS,
         ...(parsed.settings ?? {}),
@@ -76,6 +94,7 @@ export function loadWorkspaceState(): StoredWorkspaceState {
     return {
       offers: [],
       racks: [],
+      newArrivals: [],
       settings: DEFAULT_SETTINGS,
       initialized: true,
     };
@@ -95,6 +114,7 @@ export function clearWorkspaceStorage(): void {
     const emptyState: StoredWorkspaceState = {
       offers: [],
       racks: [],
+      newArrivals: [],
       settings: DEFAULT_SETTINGS,
       initialized: true,
     };

@@ -1,17 +1,20 @@
 import React from 'react';
 import type {
   LabelSettings,
+  NewArrivalLabelEntry,
   OfferLabelEntry,
   PrintScope,
   RackLabelEntry,
 } from '../types/labels';
 import { A4_SPEC, buildA4Pages } from '../utils/pagination';
+import { NewArrivalLabelCard } from './NewArrivalLabelCard';
 import { OfferLabelCard } from './OfferLabelCard';
 import { RackLabelCard } from './RackLabelCard';
 
 interface PrintSheetRendererProps {
   offers: OfferLabelEntry[];
   racks: RackLabelEntry[];
+  newArrivals: NewArrivalLabelEntry[];
   scope: PrintScope;
   settings: LabelSettings;
 }
@@ -19,10 +22,11 @@ interface PrintSheetRendererProps {
 export const PrintSheetRenderer: React.FC<PrintSheetRendererProps> = ({
   offers,
   racks,
+  newArrivals,
   scope,
   settings,
 }) => {
-  const pages = buildA4Pages(offers, racks, scope);
+  const pages = buildA4Pages(offers, racks, scope, newArrivals);
 
   return (
     <div className="print-only-root hidden" aria-hidden="true">
@@ -49,7 +53,7 @@ export const PrintSheetRenderer: React.FC<PrintSheetRendererProps> = ({
                 />
               ))}
             </div>
-          ) : (
+          ) : page.type === 'rack' ? (
             <div
               style={{
                 display: 'grid',
@@ -61,6 +65,26 @@ export const PrintSheetRenderer: React.FC<PrintSheetRendererProps> = ({
             >
               {(page.items as RackLabelEntry[]).map((entry) => (
                 <RackLabelCard
+                  key={entry.id}
+                  entry={entry}
+                  showCurrencySymbol={settings.showCurrencySymbol}
+                  showCutGuide={settings.showCutGuides}
+                  forPrint
+                />
+              ))}
+            </div>
+          ) : (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${A4_SPEC.newArrival.columns}, ${A4_SPEC.newArrival.widthIn}in)`,
+                gap: `${A4_SPEC.newArrival.gapMm}mm`,
+                justifyContent: 'start',
+                alignContent: 'start',
+              }}
+            >
+              {(page.items as NewArrivalLabelEntry[]).map((entry) => (
+                <NewArrivalLabelCard
                   key={entry.id}
                   entry={entry}
                   showCurrencySymbol={settings.showCurrencySymbol}

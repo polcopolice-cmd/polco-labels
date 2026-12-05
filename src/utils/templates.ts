@@ -1,6 +1,7 @@
 import type {
   LabelSettings,
   LabelTemplate,
+  NewArrivalLabelEntry,
   OfferLabelEntry,
   RackLabelEntry,
 } from '../types/labels';
@@ -46,6 +47,21 @@ function cloneRack(entry: RackLabelEntry, idx: number, freshId: boolean): RackLa
   };
 }
 
+function cloneNewArrival(
+  entry: NewArrivalLabelEntry,
+  idx: number,
+  freshId: boolean
+): NewArrivalLabelEntry {
+  return {
+    id: freshId
+      ? `arrival-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`
+      : entry.id,
+    itemName: String(entry.itemName ?? ''),
+    productCode: String(entry.productCode ?? ''),
+    price: String(entry.price ?? ''),
+  };
+}
+
 export function loadSavedTemplates(storage?: StorageLike | null): LabelTemplate[] {
   const store = storage === undefined ? getBrowserStorage() : storage;
   if (!store) return [];
@@ -72,6 +88,9 @@ export function loadSavedTemplates(storage?: StorageLike | null): LabelTemplate[
           : [],
         racks: Array.isArray(item.racks)
           ? item.racks.map((r, i) => cloneRack(r, i, false))
+          : [],
+        newArrivals: Array.isArray(item.newArrivals)
+          ? item.newArrivals.map((a, i) => cloneNewArrival(a, i, false))
           : [],
         settings: {
           ...DEFAULT_SETTINGS,
@@ -102,6 +121,7 @@ export function saveTemplateToList(
   payload: {
     offers: readonly OfferLabelEntry[];
     racks: readonly RackLabelEntry[];
+    newArrivals?: readonly NewArrivalLabelEntry[];
     settings: LabelSettings;
   }
 ): { templates: LabelTemplate[]; saved: LabelTemplate; replaced: boolean } {
@@ -117,6 +137,9 @@ export function saveTemplateToList(
 
   const clonedOffers = payload.offers.map((o, i) => cloneOffer(o, i, false));
   const clonedRacks = payload.racks.map((r, i) => cloneRack(r, i, false));
+  const clonedNewArrivals = (payload.newArrivals ?? []).map((a, i) =>
+    cloneNewArrival(a, i, false)
+  );
   const clonedSettings: LabelSettings = { ...payload.settings };
 
   if (matchIndex !== -1) {
@@ -127,6 +150,7 @@ export function saveTemplateToList(
       updatedAt: nowIso,
       offers: clonedOffers,
       racks: clonedRacks,
+      newArrivals: clonedNewArrivals,
       settings: clonedSettings,
     };
     const rest = existing.filter((_, idx) => idx !== matchIndex);
@@ -144,6 +168,7 @@ export function saveTemplateToList(
     updatedAt: nowIso,
     offers: clonedOffers,
     racks: clonedRacks,
+    newArrivals: clonedNewArrivals,
     settings: clonedSettings,
   };
 
@@ -157,11 +182,15 @@ export function saveTemplateToList(
 export function cloneTemplateWorkspace(template: LabelTemplate): {
   offers: OfferLabelEntry[];
   racks: RackLabelEntry[];
+  newArrivals: NewArrivalLabelEntry[];
   settings: LabelSettings;
 } {
   return {
     offers: template.offers.map((o, i) => cloneOffer(o, i, true)),
     racks: template.racks.map((r, i) => cloneRack(r, i, true)),
+    newArrivals: (template.newArrivals ?? []).map((a, i) =>
+      cloneNewArrival(a, i, true)
+    ),
     settings: { ...template.settings },
   };
 }

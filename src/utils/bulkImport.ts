@@ -223,3 +223,68 @@ export function createDuplicatedRack(source: RackLabelEntry): RackLabelEntry {
     id: makeId('rack', Math.floor(Math.random() * 1000)),
   };
 }
+
+export interface BulkNewArrivalParseResult {
+  entries: import('../types/labels').NewArrivalLabelEntry[];
+  errors: { lineNumber: number; raw: string; reason: string }[];
+}
+
+/**
+ * Parses pasted lines into NewArrivalLabelEntry items.
+ * Supported column layouts per line (comma, tab, or pipe separated):
+ * - 1 column: Price (e.g. 48.00)
+ * - 2 columns: Item Name, Price
+ * - 3 columns: Item Name, Product Code, Price
+ */
+export function parseBulkNewArrivalText(text: string): BulkNewArrivalParseResult {
+  const lines = text.split(/\r?\n/);
+  const entries: import('../types/labels').NewArrivalLabelEntry[] = [];
+  const errors: { lineNumber: number; raw: string; reason: string }[] = [];
+
+  lines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) return;
+
+    const cols = splitLineColumns(trimmed);
+    let itemName = '';
+    let productCode = '';
+    let priceRaw = '';
+
+    if (cols.length === 1) {
+      [priceRaw] = cols;
+    } else if (cols.length === 2) {
+      [itemName, priceRaw] = cols;
+    } else if (cols.length >= 3) {
+      [itemName, productCode, priceRaw] = cols;
+    }
+
+    const priceNum = parsePriceValue(priceRaw);
+    if (priceNum === null) {
+      errors.push({
+        lineNumber: idx + 1,
+        raw: trimmed,
+        reason: `Invalid price "${priceRaw}"`,
+      });
+      return;
+    }
+
+    entries.push({
+      id: makeId('arrival', idx),
+      itemName,
+      productCode,
+      price: priceNum.toFixed(2),
+    });
+  });
+
+  return { entries, errors };
+}
+
+export function createDuplicatedNewArrival(
+  source: import('../types/labels').NewArrivalLabelEntry
+): import('../types/labels').NewArrivalLabelEntry {
+  return {
+    ...source,
+    id: makeId('arrival', Math.floor(Math.random() * 1000)),
+  };
+}
+

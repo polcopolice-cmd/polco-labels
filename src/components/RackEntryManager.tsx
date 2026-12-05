@@ -239,8 +239,8 @@ export const RackEntryManager: React.FC<RackEntryManagerProps> = ({
                     data-testid={`rack-entry-card-${index + 1}`}
                     className={`rounded-2xl liquid-glass-card transition-colors p-4 ${
                       shouldShowErrors && hasErrors
-                        ? '!border-red-400/60 ring-1 ring-red-400/25'
-                        : 'hover:!border-[var(--glass-border-hover)]'
+                        ? 'border-red-400/60 ring-1 ring-red-400/25'
+                        : 'hover:border-[var(--glass-border-hover)]'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -428,7 +428,7 @@ export const RackEntryManager: React.FC<RackEntryManagerProps> = ({
             <div className="flex items-center gap-2.5 shrink-0">
               {racks.length > 0 && (
                 <div
-                  className="inline-flex items-center rounded-xl border border-[var(--subtle-pill-border)] bg-[var(--subtle-pill-bg)] p-0.5"
+                  className="inline-flex items-center rounded-xl liquid-glass-segmented p-0.5"
                   role="group"
                   aria-label="Zoom rack label preview"
                 >
@@ -475,7 +475,7 @@ export const RackEntryManager: React.FC<RackEntryManagerProps> = ({
               Add a rack entry to see its live 1.5&quot; × 1&quot; label preview.
             </div>
           ) : (
-            <div className="mt-4 max-h-[680px] overflow-auto rounded-xl bg-[var(--stage-bg)] border border-[var(--stage-border)] p-4">
+            <div className="mt-4 max-h-[680px] overflow-auto rounded-xl liquid-glass-stage p-4">
               <div className="flex flex-wrap gap-3 justify-center sm:justify-start">
                 <AnimatePresence initial={false}>
                   {racks.map((entry, idx) => (

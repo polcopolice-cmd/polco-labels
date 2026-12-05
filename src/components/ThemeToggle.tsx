@@ -20,7 +20,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({ theme, onToggle }) => 
       title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
       data-testid="theme-toggle-button"
       onClick={onToggle}
-      className="relative inline-flex h-10 w-[72px] shrink-0 items-center rounded-full p-1 cursor-pointer transition-colors duration-300 border border-[var(--btn-border)] bg-[var(--subtle-pill-bg)] hover:border-[var(--btn-border-hover)] shadow-[var(--btn-shadow)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E1262F]/60"
+      className="relative inline-flex h-10 w-[72px] shrink-0 items-center rounded-full p-1 cursor-pointer transition-colors duration-300 liquid-glass-segmented hover:border-[var(--btn-border-hover)] shadow-[var(--btn-shadow)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E1262F]/60"
     >
       {/* Background icons */}
       <span className="relative z-0 flex w-full items-center justify-between px-1.5 pointer-events-none">

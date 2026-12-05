@@ -3,11 +3,13 @@ import { AlertCircle, Printer, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type {
   LabelSettings,
+  NewArrivalLabelEntry,
   OfferLabelEntry,
   PrintScope,
   RackLabelEntry,
 } from '../types/labels';
 import { A4_SPEC, buildA4Pages, calculatePrintSummary } from '../utils/pagination';
+import { NewArrivalLabelCard } from './NewArrivalLabelCard';
 import { OfferLabelCard } from './OfferLabelCard';
 import { RackLabelCard } from './RackLabelCard';
 
@@ -15,6 +17,7 @@ interface PrintPreviewModalProps {
   open: boolean;
   offers: OfferLabelEntry[];
   racks: RackLabelEntry[];
+  newArrivals: NewArrivalLabelEntry[];
   scope: PrintScope;
   settings: LabelSettings;
   hasValidationError: boolean;
@@ -32,6 +35,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   open,
   offers,
   racks,
+  newArrivals,
   scope,
   settings,
   hasValidationError,
@@ -67,8 +71,8 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
 
   const previewScale = Math.min(1.35, fitScale * zoomFactor);
 
-  const pages = buildA4Pages(offers, racks, scope);
-  const summary = calculatePrintSummary(offers, racks, scope);
+  const pages = buildA4Pages(offers, racks, scope, newArrivals);
+  const summary = calculatePrintSummary(offers, racks, scope, newArrivals);
 
   return (
     <AnimatePresence>
@@ -102,7 +106,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
               </div>
 
               <div
-                className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[var(--subtle-pill-bg)] border border-[var(--subtle-pill-border)] w-full sm:w-auto"
+                className="flex flex-wrap items-center gap-1 p-1 rounded-xl liquid-glass-segmented w-full sm:w-auto"
                 role="group"
                 aria-label="Filter labels in print preview"
               >
@@ -115,7 +119,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--subtle-hover)]'
                   }`}
                 >
-                  All ({offers.length + racks.length})
+                  All ({offers.length + racks.length + newArrivals.length})
                 </button>
                 <button
                   type="button"
@@ -139,12 +143,23 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 >
                   Rack ({racks.length})
                 </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeScope('newArrival')}
+                  className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    scope === 'newArrival'
+                      ? 'liquid-glass-cta shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--subtle-hover)]'
+                  }`}
+                >
+                  New ({newArrivals.length})
+                </button>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3 shrink-0">
               <div
-                className="inline-flex items-center rounded-xl border border-[var(--subtle-pill-border)] bg-[var(--subtle-pill-bg)] p-0.5"
+                className="inline-flex items-center rounded-xl liquid-glass-segmented p-0.5"
                 role="group"
                 aria-label="Zoom print preview"
               >
@@ -235,7 +250,9 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                       <span>
                         {page.type === 'offer'
                           ? `Offer Price Labels (${page.items.length} / ${A4_SPEC.offer.perPage} max)`
-                          : `Rack Price Labels (${page.items.length} / ${A4_SPEC.rack.perPage} max)`}
+                          : page.type === 'rack'
+                            ? `Rack Price Labels (${page.items.length} / ${A4_SPEC.rack.perPage} max)`
+                            : `New Arrival Labels (${page.items.length} / ${A4_SPEC.newArrival.perPage} max)`}
                       </span>
                     </div>
 
@@ -281,7 +298,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                               />
                             ))}
                           </div>
-                        ) : (
+                        ) : page.type === 'rack' ? (
                           <div
                             style={{
                               display: 'grid',
@@ -293,6 +310,26 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                           >
                             {(page.items as RackLabelEntry[]).map((entry) => (
                               <RackLabelCard
+                                key={entry.id}
+                                entry={entry}
+                                showCurrencySymbol={settings.showCurrencySymbol}
+                                showCutGuide={settings.showCutGuides}
+                                forPrint
+                              />
+                            ))}
+                          </div>
+                        ) : (
+                          <div
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: `repeat(${A4_SPEC.newArrival.columns}, ${A4_SPEC.newArrival.widthIn}in)`,
+                              gap: `${A4_SPEC.newArrival.gapMm}mm`,
+                              justifyContent: 'start',
+                              alignContent: 'start',
+                            }}
+                          >
+                            {(page.items as NewArrivalLabelEntry[]).map((entry) => (
+                              <NewArrivalLabelCard
                                 key={entry.id}
                                 entry={entry}
                                 showCurrencySymbol={settings.showCurrencySymbol}

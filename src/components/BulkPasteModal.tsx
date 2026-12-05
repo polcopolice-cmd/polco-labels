@@ -1,14 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ClipboardPaste, Plus, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import type { LabelSection, OfferLabelEntry, RackLabelEntry } from '../types/labels';
-import { parseBulkOfferText, parseBulkRackText } from '../utils/bulkImport';
+import type {
+  LabelSection,
+  NewArrivalLabelEntry,
+  OfferLabelEntry,
+  RackLabelEntry,
+} from '../types/labels';
+import {
+  parseBulkNewArrivalText,
+  parseBulkOfferText,
+  parseBulkRackText,
+} from '../utils/bulkImport';
 
 interface BulkPasteModalProps {
   open: boolean;
   mode: LabelSection;
   onAddOffers: (entries: OfferLabelEntry[]) => void;
   onAddRacks: (entries: RackLabelEntry[]) => void;
+  onAddNewArrivals: (entries: NewArrivalLabelEntry[]) => void;
   onClose: () => void;
 }
 
@@ -17,6 +27,7 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
   mode,
   onAddOffers,
   onAddRacks,
+  onAddNewArrivals,
   onClose,
 }) => {
   const [rawText, setRawText] = useState('');
@@ -40,15 +51,35 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
     [mode, rawText]
   );
 
-  const validCount = mode === 'offer' ? offerParse.entries.length : rackParse.entries.length;
-  const errors = mode === 'offer' ? offerParse.errors : rackParse.errors;
+  const arrivalParse = useMemo(
+    () =>
+      mode === 'newArrival'
+        ? parseBulkNewArrivalText(rawText)
+        : { entries: [], errors: [] },
+    [mode, rawText]
+  );
+
+  const validCount =
+    mode === 'offer'
+      ? offerParse.entries.length
+      : mode === 'rack'
+        ? rackParse.entries.length
+        : arrivalParse.entries.length;
+  const errors =
+    mode === 'offer'
+      ? offerParse.errors
+      : mode === 'rack'
+        ? rackParse.errors
+        : arrivalParse.errors;
 
   const handleApply = () => {
     if (validCount === 0) return;
     if (mode === 'offer') {
       onAddOffers(offerParse.entries);
-    } else {
+    } else if (mode === 'rack') {
       onAddRacks(rackParse.entries);
+    } else {
+      onAddNewArrivals(arrivalParse.entries);
     }
     setRawText('');
     onClose();
@@ -76,14 +107,16 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
           >
             <div className="flex items-start justify-between gap-4 pb-4 border-b border-[var(--divider)]">
               <div className="flex items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--subtle-pill-bg)] border border-[var(--subtle-pill-border)] text-[var(--text-primary)]">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl liquid-glass-chip text-[var(--text-primary)]">
                   <ClipboardPaste className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <div>
                   <h2 id="bulk-paste-title" className="text-base font-bold text-[var(--text-primary)]">
                     {mode === 'offer'
                       ? 'Paste Multiple Offer Labels'
-                      : 'Paste Multiple Rack Labels'}
+                      : mode === 'rack'
+                        ? 'Paste Multiple Rack Labels'
+                        : 'Paste Multiple New Arrival Labels'}
                   </h2>
                   <p className="mt-0.5 text-sm text-[var(--text-secondary)] leading-relaxed">
                     {mode === 'offer'
@@ -160,7 +193,12 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
                 className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 text-sm font-semibold rounded-xl liquid-glass-cta disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
-                Add {validCount > 0 ? validCount : ''} {mode === 'offer' ? 'Offer' : 'Rack'}{' '}
+                Add {validCount > 0 ? validCount : ''}{' '}
+                {mode === 'offer'
+                  ? 'Offer'
+                  : mode === 'rack'
+                    ? 'Rack'
+                    : 'New Arrival'}{' '}
                 {validCount === 1 ? 'Label' : 'Labels'}
               </button>
             </div>
