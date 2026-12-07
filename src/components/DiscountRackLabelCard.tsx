@@ -48,7 +48,8 @@ export const DiscountRackLabelCard: React.FC<DiscountRackLabelCardProps> = ({
   const percentBadge = resolveDiscountPercentBadge(
     entry.discountPercent,
     entry.wasPrice,
-    resolvedNowRaw
+    resolvedNowRaw,
+    entry.autoCalculate
   );
   const trimmedName = entry.itemName.trim();
   const typo = getDiscountRackTypography(

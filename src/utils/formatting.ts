@@ -271,8 +271,9 @@ export function roundToNearestMvr10(value: number): number {
 }
 
 /**
- * Calculates the implied discount percentage string (without % sign) from WAS and NOW prices.
- * Returns null if prices are invalid or NOW >= WAS.
+ * Calculates the implied discount percentage string (without % sign) from WAS and NOW prices,
+ * rounded to a clean whole-number percentage (no decimals like 5.5%).
+ * Returns null if prices are invalid, or '0' when NOW >= WAS.
  */
 export function calculateImpliedDiscountPercent(
   wasPriceRaw: string,
@@ -284,29 +285,37 @@ export function calculateImpliedDiscountPercent(
   if (nowNum >= wasNum) return '0';
 
   const impliedPct = Number((((wasNum - nowNum) / wasNum) * 100).toFixed(6));
-  const rounded = Math.round(impliedPct * 10) / 10;
+  const rounded = Math.round(impliedPct);
   if (rounded <= 0) return '0';
   if (rounded > 100) return '100';
-  return Number.isInteger(rounded)
-    ? rounded.toString()
-    : rounded.toFixed(1).replace(/\.0$/, '');
+  return rounded.toString();
 }
 
 /**
  * Resolves the percentage badge to show on a Discount Rack label.
- * Whenever both WAS and NOW are valid, calculates the actual discount percentage from the
- * final selling price (including after Auto Mode MVR 10 rounding or Manual price entry).
+ * In Auto Mode (preferExplicit = true), displays the exact percentage the user wrote
+ * (whenever WAS > NOW or prices are still being typed). In Manual Mode (preferExplicit = false),
+ * derives a clean whole-number percentage from WAS and NOW prices.
  */
 export function resolveDiscountPercentBadge(
   discountPercentRaw: string,
   wasPriceRaw: string,
-  nowPriceRaw: string
+  nowPriceRaw: string,
+  preferExplicit = true
 ): string | null {
   const wasNum = parsePriceValue(wasPriceRaw);
   const nowNum = parseNonNegativePriceValue(nowPriceRaw);
 
+  if (wasNum !== null && nowNum !== null && wasNum <= nowNum) {
+    return null;
+  }
+
+  if (preferExplicit) {
+    const explicit = formatDiscountPercentBadge(discountPercentRaw);
+    if (explicit) return explicit;
+  }
+
   if (wasNum !== null && nowNum !== null) {
-    if (wasNum <= nowNum) return null;
     const implied = calculateImpliedDiscountPercent(wasPriceRaw, nowPriceRaw);
     if (!implied || implied === '0') return null;
     return `${implied}% OFF`;

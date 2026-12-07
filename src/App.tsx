@@ -663,13 +663,10 @@ export default function App() {
                 >
                   POLCO Price Label Generator
                 </h1>
-                <p className="mt-1 text-sm sm:text-base text-[var(--text-muted)]">
-                  Generate and print retail price labels.
-                </p>
               </div>
 
               {/* Live Totals Summary */}
-              <div className="grid grid-cols-[0.85fr_0.95fr_1.45fr] gap-2 sm:gap-6 rounded-2xl liquid-glass-card px-3.5 py-3 sm:px-5 sm:py-3.5 sm:flex sm:items-center text-sm shrink-0">
+              <div className="grid grid-cols-2 gap-2 sm:gap-6 rounded-2xl liquid-glass-card px-3.5 py-3 sm:px-5 sm:py-3.5 sm:flex sm:items-center text-sm shrink-0">
                 <div className="text-center sm:text-left">
                   <span className="block text-[10.5px] sm:text-xs text-[var(--text-muted)] whitespace-nowrap">
                     Total Labels
@@ -691,15 +688,6 @@ export default function App() {
                     className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tabular-nums"
                   >
                     {allSummary.totalPages}
-                  </span>
-                </div>
-                <div className="hidden sm:block h-8 w-px bg-[var(--divider)]" aria-hidden="true" />
-                <div className="text-center sm:text-left">
-                  <span className="block text-[10.5px] sm:text-xs text-[var(--text-muted)] whitespace-nowrap">
-                    Offer / Rack / New / Disc
-                  </span>
-                  <span className="text-base sm:text-xl font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
-                    {offers.length} / {racks.length} / {newArrivals.length} / {discountRacks.length}
                   </span>
                 </div>
               </div>

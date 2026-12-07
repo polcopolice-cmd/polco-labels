@@ -591,15 +591,18 @@ test('calculateDiscountedPrice rounds Auto Mode prices to nearest MVR 10 and cal
   assert.equal(formatDiscountPercentBadge('20%'), '20% OFF');
   assert.equal(formatDiscountPercentBadge('0'), null);
 
-  // Actual discount percentage is computed from WAS and final selling price
-  assert.equal(calculateImpliedDiscountPercent('140', '130.00'), '7.1');
-  assert.equal(calculateImpliedDiscountPercent('200', '143.50'), '28.3');
+  // Auto Mode displays exact user-entered %, Manual Mode derives clean whole-number % (no 5.5%)
+  assert.equal(calculateImpliedDiscountPercent('140', '130.00'), '7');
+  assert.equal(calculateImpliedDiscountPercent('200', '143.50'), '28');
+  assert.equal(calculateImpliedDiscountPercent('180', '171.00'), '5');
   assert.equal(calculateImpliedDiscountPercent('100', '100'), '0');
-  assert.equal(resolveDiscountPercentBadge('10', '140', '130.00'), '7.1% OFF');
-  assert.equal(resolveDiscountPercentBadge('20', '100', '80'), '20% OFF');
-  assert.equal(resolveDiscountPercentBadge('', '100', '75'), '25% OFF');
-  assert.equal(resolveDiscountPercentBadge('', '100', '100'), null);
-  assert.equal(resolveDiscountPercentBadge('20', '', ''), '20% OFF');
+  assert.equal(resolveDiscountPercentBadge('5', '180', '170.00', true), '5% OFF');
+  assert.equal(resolveDiscountPercentBadge('10', '140', '130.00', true), '10% OFF');
+  assert.equal(resolveDiscountPercentBadge('10', '140', '130.00', false), '7% OFF');
+  assert.equal(resolveDiscountPercentBadge('20', '100', '80', true), '20% OFF');
+  assert.equal(resolveDiscountPercentBadge('', '100', '75', false), '25% OFF');
+  assert.equal(resolveDiscountPercentBadge('', '100', '100', true), null);
+  assert.equal(resolveDiscountPercentBadge('20', '', '', true), '20% OFF');
 });
 
 test('validateDiscountRackEntry enforces WAS > 0, optional 0-100%, and manual vs auto final price', () => {

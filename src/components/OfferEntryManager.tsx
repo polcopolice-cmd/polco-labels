@@ -186,9 +186,6 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
             <h2 className="text-lg font-semibold text-[var(--text-primary)]">
               Offer Label Entries
             </h2>
-            <p className="text-sm text-[var(--text-muted)] mt-0.5">
-              2&quot; × 3&quot; red labels · Optional item name on label
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
             <button
@@ -337,7 +334,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                             htmlFor={`offer-item-${entry.id}`}
                             className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
                           >
-                            Item Name <span className="text-[var(--text-muted)]">(Optional)</span>
+                            Item Name
                           </label>
                           <input
                             ref={(el) => {
@@ -352,7 +349,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                             onKeyDown={(e) =>
                               handleFieldKeyDown(e, entry, index, 'itemName')
                             }
-                            placeholder="Enter item name"
+                            placeholder="Optional item name"
                             className="w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm"
                           />
                         </div>
@@ -362,7 +359,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                             htmlFor={`offer-code-${entry.id}`}
                             className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
                           >
-                            Product Code <span className="text-[var(--text-muted)]">(Optional)</span>
+                            Product Code
                           </label>
                           <input
                             ref={(el) => {
@@ -377,7 +374,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                             onKeyDown={(e) =>
                               handleFieldKeyDown(e, entry, index, 'productCode')
                             }
-                            placeholder="Enter product code"
+                            placeholder="Optional product code"
                             className="w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm font-code"
                           />
                         </div>
@@ -456,13 +453,13 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                           )}
                         </div>
 
-                        <div className="sm:col-span-2 flex flex-wrap items-end justify-between gap-3">
+                        <div className="sm:col-span-2">
                           <div className="w-full sm:w-auto">
                             <label
                               htmlFor={`offer-expiry-${entry.id}`}
                               className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
                             >
-                              Offer Expiry Date <span className="text-[var(--text-muted)]">(Optional)</span>
+                              Offer Expiry Date
                             </label>
                             <input
                               ref={(el) => {
@@ -490,9 +487,6 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                               </p>
                             )}
                           </div>
-                          <span className="hidden sm:inline text-xs text-[var(--text-muted)]">
-                            Arrow keys move fields · Enter on Expiry adds next
-                          </span>
                         </div>
                       </div>
                     ) : (

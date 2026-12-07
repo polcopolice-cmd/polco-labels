@@ -317,9 +317,6 @@ export const DiscountRackEntryManager: React.FC<
             <h2 className="text-lg font-semibold text-[var(--text-primary)]">
               Discount Rack Label Entries
             </h2>
-            <p className="text-sm text-[var(--text-muted)] mt-0.5">
-              {sizeSpec.label} yellow &amp; red labels · Auto (nearest MVR 10) or manual discount pricing
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
             <button
@@ -397,16 +394,11 @@ export const DiscountRackEntryManager: React.FC<
                 const effectiveDiscountInputVal = entry.autoCalculate
                   ? entry.discountPercent
                   : (manualImpliedPct ?? '');
-                const actualAutoPct = entry.autoCalculate
-                  ? calculateImpliedDiscountPercent(
-                      entry.wasPrice,
-                      effectiveNowRaw
-                    )
-                  : null;
                 const percentBadge = resolveDiscountPercentBadge(
                   effectiveDiscountInputVal,
                   entry.wasPrice,
-                  effectiveNowRaw
+                  effectiveNowRaw,
+                  entry.autoCalculate
                 );
 
                 return (
@@ -513,10 +505,7 @@ export const DiscountRackEntryManager: React.FC<
                               htmlFor={`discount-item-${entry.id}`}
                               className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
                             >
-                              Item Name{' '}
-                              <span className="text-[var(--text-muted)]">
-                                (Optional)
-                              </span>
+                              Item Name
                             </label>
                             <input
                               ref={(el) => {
@@ -533,7 +522,7 @@ export const DiscountRackEntryManager: React.FC<
                               onKeyDown={(e) =>
                                 handleFieldKeyDown(e, entry, index, 'itemName')
                               }
-                              placeholder="Enter item name"
+                              placeholder="Optional item name"
                               className="w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm"
                             />
                           </div>
@@ -543,10 +532,7 @@ export const DiscountRackEntryManager: React.FC<
                               htmlFor={`discount-code-${entry.id}`}
                               className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
                             >
-                              Product Code{' '}
-                              <span className="text-[var(--text-muted)]">
-                                (Optional, not printed)
-                              </span>
+                              Product Code
                             </label>
                             <input
                               ref={(el) => {
@@ -568,7 +554,7 @@ export const DiscountRackEntryManager: React.FC<
                                   'productCode'
                                 )
                               }
-                              placeholder="Identification only"
+                              placeholder="Optional · not printed"
                               className="w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm font-code"
                             />
                           </div>
@@ -590,10 +576,10 @@ export const DiscountRackEntryManager: React.FC<
                               data-testid={`discount-mode-auto-${index + 1}`}
                               aria-pressed={entry.autoCalculate}
                               onClick={() => handleSetPricingMode(entry, true)}
-                              className={`px-3 py-1.5 sm:py-1 text-xs font-bold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                              className={`px-3 py-1.5 sm:py-1 text-xs font-bold rounded-lg whitespace-nowrap cursor-pointer ${
                                 entry.autoCalculate
                                   ? 'bg-[#FACC15] text-[#0F172A] shadow-sm'
-                                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                  : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                               }`}
                             >
                               Auto Mode
@@ -603,10 +589,10 @@ export const DiscountRackEntryManager: React.FC<
                               data-testid={`discount-mode-manual-${index + 1}`}
                               aria-pressed={!entry.autoCalculate}
                               onClick={() => handleSetPricingMode(entry, false)}
-                              className={`px-3 py-1.5 sm:py-1 text-xs font-bold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                              className={`px-3 py-1.5 sm:py-1 text-xs font-bold rounded-lg whitespace-nowrap cursor-pointer ${
                                 !entry.autoCalculate
                                   ? 'bg-[#D91A22] text-white shadow-sm'
-                                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                  : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                               }`}
                             >
                               Manual Mode
@@ -660,12 +646,7 @@ export const DiscountRackEntryManager: React.FC<
                               htmlFor={`discount-pct-${entry.id}`}
                               className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
                             >
-                              Discount %{' '}
-                              <span className="text-[var(--text-muted)]">
-                                {entry.autoCalculate
-                                  ? '(0–100)'
-                                  : '(Auto-calculated)'}
-                              </span>
+                              Discount %
                             </label>
                             <input
                               ref={(el) => {
@@ -692,9 +673,7 @@ export const DiscountRackEntryManager: React.FC<
                                   'discountPercent'
                                 )
                               }
-                              placeholder={
-                                entry.autoCalculate ? 'e.g. 20' : 'Auto from prices'
-                              }
+                              placeholder={entry.autoCalculate ? 'e.g. 20' : 'Auto'}
                               aria-invalid={Boolean(
                                 shouldShowErrors && errors.discountPercent
                               )}
@@ -713,16 +692,6 @@ export const DiscountRackEntryManager: React.FC<
                                 {errors.discountPercent}
                               </p>
                             )}
-                            {entry.autoCalculate &&
-                              actualAutoPct &&
-                              actualAutoPct !== '0' &&
-                              entry.discountPercent.trim() !== '' &&
-                              Number(actualAutoPct) !==
-                                Number(entry.discountPercent.trim()) && (
-                                <p className="mt-1 text-[11px] font-medium text-[var(--text-muted)] tabular-nums">
-                                  Label shows {actualAutoPct}% OFF after MVR 10 rounding
-                                </p>
-                              )}
                           </div>
 
                           <div>
@@ -731,11 +700,7 @@ export const DiscountRackEntryManager: React.FC<
                               className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5"
                             >
                               Final / NOW Price (
-                              {settings.showCurrencySymbol ? 'MVR' : 'Amount'}){' '}
-                              <span className="font-medium text-[var(--text-muted)]">
-                                {entry.autoCalculate ? '(Nearest 10)' : '(Manual)'}
-                              </span>{' '}
-                              *
+                              {settings.showCurrencySymbol ? 'MVR' : 'Amount'}) *
                             </label>
                             <input
                               ref={(el) => {
@@ -763,7 +728,7 @@ export const DiscountRackEntryManager: React.FC<
                                 handleFieldKeyDown(e, entry, index, 'nowPrice')
                               }
                               placeholder={
-                                entry.autoCalculate ? 'Nearest MVR 10' : '0.00'
+                                entry.autoCalculate ? 'Auto' : '0.00'
                               }
                               aria-invalid={Boolean(
                                 shouldShowErrors && errors.nowPrice
@@ -784,17 +749,6 @@ export const DiscountRackEntryManager: React.FC<
                               </p>
                             )}
                           </div>
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-                          <span>
-                            {entry.autoCalculate
-                              ? 'Auto Mode: rounds Final Price to nearest MVR 10 and derives actual % OFF.'
-                              : 'Manual Mode: keeps your exact Final Price and calculates Discount % automatically.'}
-                          </span>
-                          <span className="hidden sm:inline">
-                            Arrow keys move fields · Enter advances
-                          </span>
                         </div>
                       </div>
                     ) : (

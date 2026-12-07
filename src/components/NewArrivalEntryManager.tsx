@@ -176,9 +176,6 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
             <h2 className="text-lg font-semibold text-[var(--text-primary)]">
               New Arrival Label Entries
             </h2>
-            <p className="text-sm text-[var(--text-muted)] mt-0.5">
-              2&quot; × 2&quot; navy &amp; yellow labels · Optional item name on label
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
             <button
@@ -335,7 +332,7 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
                             htmlFor={`arrival-item-${entry.id}`}
                             className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
                           >
-                            Item Name <span className="text-[var(--text-muted)]">(Optional)</span>
+                            Item Name
                           </label>
                           <input
                             ref={(el) => {
@@ -350,7 +347,7 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
                             onKeyDown={(e) =>
                               handleFieldKeyDown(e, entry, index, 'itemName')
                             }
-                            placeholder="Enter item name"
+                            placeholder="Optional item name"
                             className="w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm"
                           />
                         </div>
@@ -360,7 +357,7 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
                             htmlFor={`arrival-code-${entry.id}`}
                             className="block text-xs font-medium text-[var(--text-secondary)] mb-1.5"
                           >
-                            Product Code <span className="text-[var(--text-muted)]">(Optional)</span>
+                            Product Code
                           </label>
                           <input
                             ref={(el) => {
@@ -375,7 +372,7 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
                             onKeyDown={(e) =>
                               handleFieldKeyDown(e, entry, index, 'productCode')
                             }
-                            placeholder="Identification only"
+                            placeholder="Optional · not printed"
                             className="w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm font-code"
                           />
                         </div>
