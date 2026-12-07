@@ -166,8 +166,13 @@ export const DiscountRackEntryManager: React.FC<
     entry: DiscountRackLabelEntry,
     nextPctRaw: string
   ) => {
-    if (!entry.autoCalculate) return;
     const sanitized = nextPctRaw.replace(/[-%]/g, '');
+    if (!entry.autoCalculate) {
+      onUpdateDiscountRack(entry.id, {
+        discountPercent: sanitized,
+      });
+      return;
+    }
     const computed = calculateDiscountedPrice(entry.wasPrice, sanitized);
     onUpdateDiscountRack(entry.id, {
       discountPercent: sanitized,
@@ -385,20 +390,12 @@ export const DiscountRackEntryManager: React.FC<
                       entry.discountPercent
                     ) ?? '')
                   : entry.nowPrice;
-                const manualImpliedPct = !entry.autoCalculate
-                  ? calculateImpliedDiscountPercent(
-                      entry.wasPrice,
-                      effectiveNowRaw
-                    )
-                  : null;
-                const effectiveDiscountInputVal = entry.autoCalculate
-                  ? entry.discountPercent
-                  : (manualImpliedPct ?? '');
+                const effectiveDiscountInputVal = entry.discountPercent;
                 const percentBadge = resolveDiscountPercentBadge(
                   effectiveDiscountInputVal,
                   entry.wasPrice,
                   effectiveNowRaw,
-                  entry.autoCalculate
+                  entry.autoCalculate || entry.discountPercent.trim() !== ''
                 );
 
                 return (
@@ -655,13 +652,8 @@ export const DiscountRackEntryManager: React.FC<
                               id={`discount-pct-${entry.id}`}
                               type="text"
                               inputMode="decimal"
-                              readOnly={!entry.autoCalculate}
                               value={effectiveDiscountInputVal}
-                              onFocus={(e) => {
-                                if (entry.autoCalculate) {
-                                  e.currentTarget.select();
-                                }
-                              }}
+                              onFocus={(e) => e.currentTarget.select()}
                               onChange={(e) =>
                                 handleDiscountPercentChange(entry, e.target.value)
                               }
@@ -673,15 +665,11 @@ export const DiscountRackEntryManager: React.FC<
                                   'discountPercent'
                                 )
                               }
-                              placeholder={entry.autoCalculate ? 'e.g. 20' : 'Auto'}
+                              placeholder="e.g. 20"
                               aria-invalid={Boolean(
                                 shouldShowErrors && errors.discountPercent
                               )}
                               className={`w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm tabular-nums ${
-                                !entry.autoCalculate
-                                  ? 'opacity-80 cursor-default'
-                                  : ''
-                              } ${
                                 shouldShowErrors && errors.discountPercent
                                   ? '!border-red-400/70 !bg-[var(--danger-input-bg)]'
                                   : ''
@@ -823,10 +811,10 @@ export const DiscountRackEntryManager: React.FC<
                   data-testid="discount-size-2x3"
                   aria-pressed={activeSize === '2x3'}
                   onClick={() => onChangeDiscountRackSize('2x3')}
-                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg whitespace-nowrap cursor-pointer ${
                     activeSize === '2x3'
                       ? 'bg-[#FACC15] text-[#0F172A] shadow-sm'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   W:2&quot; × H:3&quot;
@@ -836,10 +824,10 @@ export const DiscountRackEntryManager: React.FC<
                   data-testid="discount-size-3x2"
                   aria-pressed={activeSize === '3x2'}
                   onClick={() => onChangeDiscountRackSize('3x2')}
-                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-all whitespace-nowrap cursor-pointer ${
+                  className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg whitespace-nowrap cursor-pointer ${
                     activeSize === '3x2'
                       ? 'bg-[#FACC15] text-[#0F172A] shadow-sm'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   W:3&quot; × H:2&quot;

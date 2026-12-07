@@ -49,7 +49,7 @@ export const DiscountRackLabelCard: React.FC<DiscountRackLabelCardProps> = ({
     entry.discountPercent,
     entry.wasPrice,
     resolvedNowRaw,
-    entry.autoCalculate
+    entry.autoCalculate || entry.discountPercent.trim() !== ''
   );
   const trimmedName = entry.itemName.trim();
   const typo = getDiscountRackTypography(

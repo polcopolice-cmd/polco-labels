@@ -1,5 +1,5 @@
 import type { OfferLabelEntry, RackLabelEntry } from '../types/labels';
-import { parsePriceValue, roundToNearestMvr10 } from './formatting';
+import { floorDiscountedPrice, parsePriceValue } from './formatting';
 
 export interface BulkOfferParseResult {
   entries: OfferLabelEntry[];
@@ -352,7 +352,7 @@ export function parseBulkDiscountRackText(text: string): BulkDiscountRackParseRe
       return;
     }
 
-    const roundedFinal = roundToNearestMvr10(wasNum * (1 - pctNum / 100));
+    const flooredFinal = floorDiscountedPrice(wasNum * (1 - pctNum / 100));
 
     entries.push({
       id: makeId('discount', idx),
@@ -360,7 +360,7 @@ export function parseBulkDiscountRackText(text: string): BulkDiscountRackParseRe
       productCode,
       wasPrice: wasNum.toFixed(2),
       discountPercent: cleanPctStr,
-      nowPrice: roundedFinal.toFixed(2),
+      nowPrice: flooredFinal.toFixed(2),
       autoCalculate: true,
     });
   });

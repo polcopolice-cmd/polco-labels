@@ -538,13 +538,13 @@ test('parseBulkNewArrivalText, duplicate, keyboard nav, and templates support Ne
 import {
   calculateDiscountedPrice,
   calculateImpliedDiscountPercent,
+  floorDiscountedPrice,
   formatDiscountPercentBadge,
   getDiscountRackTypography,
   isDiscountRackEntryValid,
   parseDiscountPercent,
   parseNonNegativePriceValue,
   resolveDiscountPercentBadge,
-  roundToNearestMvr10,
   validateDiscountRackEntry,
 } from './formatting';
 import {
@@ -554,18 +554,19 @@ import {
 import { getNextDiscountRackTarget } from './keyboardNav';
 import type { DiscountRackLabelEntry } from '../types/labels';
 
-test('calculateDiscountedPrice rounds Auto Mode prices to nearest MVR 10 and calculates actual %', () => {
-  // All prompt nearest-10 rounding examples
-  assert.equal(roundToNearestMvr10(110.5), 110);
-  assert.equal(roundToNearestMvr10(114), 110);
-  assert.equal(roundToNearestMvr10(116), 120);
-  assert.equal(roundToNearestMvr10(124), 120);
-  assert.equal(roundToNearestMvr10(126), 130);
-  assert.equal(roundToNearestMvr10(115), 120); // midpoint rounds up
+test('calculateDiscountedPrice floors Auto Mode prices down to MVR 1.00 and preserves whole % badges', () => {
+  // All prompt FLOOR examples
+  assert.equal(floorDiscountedPrice(110.5), 110);
+  assert.equal(floorDiscountedPrice(110.99), 110);
+  assert.equal(floorDiscountedPrice(110.25), 110);
+  assert.equal(floorDiscountedPrice(99.9), 99);
+  assert.equal(floorDiscountedPrice(85), 85);
+  assert.equal(floorDiscountedPrice(19.999999999999996), 20); // float drift safety
 
   assert.equal(calculateDiscountedPrice('100', '20'), '80.00');
   assert.equal(calculateDiscountedPrice('100.00', '20'), '80.00');
-  assert.equal(calculateDiscountedPrice('49.95', '15'), '40.00'); // 42.4575 -> 40.00
+  assert.equal(calculateDiscountedPrice('100', '80'), '20.00'); // float drift safety
+  assert.equal(calculateDiscountedPrice('49.95', '15'), '42.00'); // 42.4575 -> 42.00
   assert.equal(calculateDiscountedPrice('100', ''), '100.00');
   assert.equal(calculateDiscountedPrice('100', '100'), '0.00');
   assert.equal(calculateDiscountedPrice('100', '0'), '100.00');
@@ -574,12 +575,12 @@ test('calculateDiscountedPrice rounds Auto Mode prices to nearest MVR 10 and cal
   assert.equal(calculateDiscountedPrice('100', '105'), null);
   assert.equal(calculateDiscountedPrice('', '20'), null);
 
-  // End-to-end discount scenarios matching prompt nearest-10 examples
+  // End-to-end discount scenarios matching prompt FLOOR examples
   assert.equal(calculateDiscountedPrice('130', '15'), '110.00'); // 110.50 -> 110.00
-  assert.equal(calculateDiscountedPrice('114', '0'), '110.00'); // 114.00 -> 110.00
-  assert.equal(calculateDiscountedPrice('145', '20'), '120.00'); // 116.00 -> 120.00
-  assert.equal(calculateDiscountedPrice('155', '20'), '120.00'); // 124.00 -> 120.00
-  assert.equal(calculateDiscountedPrice('140', '10'), '130.00'); // 126.00 -> 130.00
+  assert.equal(calculateDiscountedPrice('110.99', '0'), '110.00'); // 110.99 -> 110.00
+  assert.equal(calculateDiscountedPrice('110.25', '0'), '110.00'); // 110.25 -> 110.00
+  assert.equal(calculateDiscountedPrice('111', '10'), '99.00'); // 99.90 -> 99.00
+  assert.equal(calculateDiscountedPrice('100', '15'), '85.00'); // 85.00 -> 85.00
 
   assert.equal(parseDiscountPercent('25.5'), 25.5);
   assert.equal(parseDiscountPercent('20%'), 20);
@@ -731,7 +732,7 @@ test('parseBulkDiscountRackText, duplicate, keyboard nav, and templates support 
   assert.equal(bulk.entries[0].discountPercent, '20');
   assert.equal(bulk.entries[0].nowPrice, '80.00');
   assert.equal(bulk.entries[1].itemName, 'Wireless Mouse');
-  assert.equal(bulk.entries[1].nowPrice, '110.00'); // 150 * 0.75 = 112.50 -> nearest 10 = 110.00
+  assert.equal(bulk.entries[1].nowPrice, '112.00'); // 150 * 0.75 = 112.50 -> floor = 112.00
   assert.equal(bulk.entries[2].productCode, 'BS-09');
   assert.equal(bulk.entries[2].nowPrice, '280.00');
 

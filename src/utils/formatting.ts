@@ -261,13 +261,14 @@ export function formatDiscountPercentBadge(raw: string): string | null {
 }
 
 /**
- * Rounds a calculated currency amount to the nearest multiple of MVR 10
- * (standard mathematical rounding: .50 of a 10-unit step rounds up).
+ * Rounds a calculated currency amount DOWN to the nearest whole currency amount (MVR 1.00).
+ * Normalizes floating-point representation to 6 decimals first so exact values like
+ * 100 * (1 - 80 / 100) = 19.999999999999996 do not falsely floor to 19.
  */
-export function roundToNearestMvr10(value: number): number {
+export function floorDiscountedPrice(value: number): number {
   if (!Number.isFinite(value) || value <= 0) return 0;
   const normalized = Number(value.toFixed(6));
-  return Math.max(0, Math.round(normalized / 10) * 10);
+  return Math.max(0, Math.floor(normalized));
 }
 
 /**
@@ -326,8 +327,8 @@ export function resolveDiscountPercentBadge(
 
 /**
  * Calculates Final Price in AUTO MODE:
- * Final Price = Original Price - (Original Price * Discount Percentage / 100)
- * rounded to the nearest MVR 10 with two decimal places (.00).
+ * Final Price = FLOOR(Original Price * (1 - Discount Percentage / 100))
+ * rounded DOWN to the nearest whole MVR with two decimal places (.00).
  * Returns null if inputs are invalid.
  */
 export function calculateDiscountedPrice(
@@ -342,8 +343,8 @@ export function calculateDiscountedPrice(
   if (pct === null) return null;
 
   const rawFinal = wasNum * (1 - pct / 100);
-  const roundedTo10 = roundToNearestMvr10(rawFinal);
-  return roundedTo10.toFixed(2);
+  const floored = floorDiscountedPrice(rawFinal);
+  return floored.toFixed(2);
 }
 
 /**
