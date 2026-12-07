@@ -37,13 +37,20 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
   const [rawText, setRawText] = useState('');
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      setRawText('');
+      return;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
+
+  useEffect(() => {
+    setRawText('');
+  }, [mode]);
 
   const offerParse = useMemo(
     () => (mode === 'offer' ? parseBulkOfferText(rawText) : { entries: [], errors: [] }),

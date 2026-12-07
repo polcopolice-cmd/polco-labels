@@ -6,18 +6,31 @@ import type {
   RackValidationErrors,
 } from '../types/labels';
 
+function normalizeNumericToken(raw: string): string | null {
+  let cleaned = raw.trim();
+  if (!cleaned) return null;
+  cleaned = cleaned.replace(/^mvr\s+/i, '').trim();
+  if (!cleaned) return null;
+  // Strip thousands-grouping commas when present in standard digits
+  if (cleaned.includes(',')) {
+    if (!/^\d{1,3}(?:,\d{3})*(?:\.\d*)?$/.test(cleaned)) {
+      return null;
+    }
+    cleaned = cleaned.replace(/,/g, '');
+  }
+  if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(cleaned)) {
+    return null;
+  }
+  return cleaned;
+}
+
 /**
  * Parses a price string into a finite positive number, or null if invalid.
  */
 export function parsePriceValue(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  if (!/^\d+(\.\d{1,2})?$/.test(trimmed)) {
-    const numeric = Number(trimmed);
-    if (!Number.isFinite(numeric) || numeric <= 0) return null;
-    return numeric;
-  }
-  const value = Number(trimmed);
+  const normalized = normalizeNumericToken(raw);
+  if (normalized === null) return null;
+  const value = Number(normalized);
   if (!Number.isFinite(value) || value <= 0) return null;
   return value;
 }
@@ -26,7 +39,12 @@ export function parsePriceValue(raw: string): number | null {
  * Formats a numeric or string price into Maldives currency (MVR) or plain decimal string.
  */
 export function formatMvrPrice(raw: string | number, showCurrencySymbol: boolean): string {
-  const num = typeof raw === 'number' ? raw : parsePriceValue(raw);
+  const num =
+    typeof raw === 'number'
+      ? Number.isFinite(raw) && raw >= 0
+        ? raw
+        : null
+      : parseNonNegativePriceValue(raw);
   if (num === null) {
     return showCurrencySymbol ? 'MVR 0.00' : '0.00';
   }
@@ -230,8 +248,8 @@ export function getNewArrivalTypography(
  * Parses a discount percentage string (0–100 inclusive). Returns null if invalid or out of range.
  */
 export function parseDiscountPercent(raw: string): number | null {
-  const trimmed = raw.replace(/%/g, '').trim();
-  if (!trimmed) return null;
+  const trimmed = raw.trim().replace(/%$/, '').trim();
+  if (!trimmed || !/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(trimmed)) return null;
   const num = Number(trimmed);
   if (!Number.isFinite(num) || num < 0 || num > 100) {
     return null;
@@ -243,9 +261,9 @@ export function parseDiscountPercent(raw: string): number | null {
  * Parses a finite non-negative price (>= 0).
  */
 export function parseNonNegativePriceValue(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const num = Number(trimmed);
+  const normalized = normalizeNumericToken(raw);
+  if (normalized === null) return null;
+  const num = Number(normalized);
   if (!Number.isFinite(num) || num < 0) return null;
   return num;
 }
@@ -256,7 +274,9 @@ export function parseNonNegativePriceValue(raw: string): number | null {
 export function formatDiscountPercentBadge(raw: string): string | null {
   const pct = parseDiscountPercent(raw);
   if (pct === null || pct <= 0) return null;
-  const clean = Number.isInteger(pct) ? pct.toString() : pct.toFixed(1).replace(/\.0$/, '');
+  const clean = Number.isInteger(pct)
+    ? pct.toString()
+    : Number(pct.toFixed(4)).toString();
   return `${clean}% OFF`;
 }
 
@@ -449,7 +469,7 @@ export function getDiscountRackTypography(
     if (nowLen <= 6) nowPriceClass = 'text-[25pt] leading-none';
     else if (nowLen <= 9) nowPriceClass = 'text-[20pt] leading-none';
     else if (nowLen <= 12) nowPriceClass = 'text-[16.5pt] leading-none';
-    else nowPriceClass = 'text-[13.5pt] leading-tight';
+    else nowPriceClass = 'text-[12.5pt] leading-tight';
 
     return {
       hasItemName,

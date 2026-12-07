@@ -529,6 +529,10 @@
     display: none !important;
   }
 
+  .min-h-screen {
+    min-height: 0 !important;
+  }
+
   .print-only-root {
     display: block !important;
     position: static !important;

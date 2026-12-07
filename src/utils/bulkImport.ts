@@ -1,5 +1,9 @@
 import type { OfferLabelEntry, RackLabelEntry } from '../types/labels';
-import { floorDiscountedPrice, parsePriceValue } from './formatting';
+import {
+  floorDiscountedPrice,
+  parseDiscountPercent,
+  parsePriceValue,
+} from './formatting';
 
 export interface BulkOfferParseResult {
   entries: OfferLabelEntry[];
@@ -88,7 +92,10 @@ export function parseBulkOfferText(text: string): BulkOfferParseResult {
       [wasRaw, nowRaw] = cols;
     } else if (cols.length === 3) {
       const thirdIsDate = normalizeDateInput(cols[2]) !== null;
-      if (thirdIsDate || parsePriceValue(cols[0]) !== null) {
+      if (
+        thirdIsDate ||
+        (parsePriceValue(cols[0]) !== null && parsePriceValue(cols[2]) === null)
+      ) {
         [wasRaw, nowRaw, expiryRaw] = cols;
       } else {
         [itemName, wasRaw, nowRaw] = cols;
@@ -342,8 +349,8 @@ export function parseBulkDiscountRackText(text: string): BulkDiscountRackParseRe
     }
 
     const cleanPctStr = discountRaw.replace(/%$/, '').trim();
-    const pctNum = cleanPctStr === '' ? 0 : Number(cleanPctStr);
-    if (!Number.isFinite(pctNum) || pctNum < 0 || pctNum > 100) {
+    const pctNum = cleanPctStr === '' ? 0 : parseDiscountPercent(cleanPctStr);
+    if (pctNum === null) {
       errors.push({
         lineNumber: idx + 1,
         raw: trimmed,

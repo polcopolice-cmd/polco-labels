@@ -5,6 +5,7 @@ import type { LabelSettings, OfferLabelEntry } from '../types/labels';
 import {
   formatExpiryDate,
   formatMvrPrice,
+  parsePriceValue,
   validateOfferEntry,
 } from '../utils/formatting';
 import {
@@ -109,6 +110,10 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
     index: number,
     field: OfferField
   ) => {
+    if (e.key === '-' && (field === 'wasPrice' || field === 'nowPrice')) {
+      e.preventDefault();
+      return;
+    }
     if (isArrowKey(e.key)) {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const direction = e.key === 'ArrowLeft' ? 'left' : 'right';
@@ -199,7 +204,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
             <button
               type="button"
               onClick={handleAdd}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 sm:h-10 text-sm font-semibold text-white bg-[#E1262F] rounded-xl hover:bg-[#C81E26] active:scale-[0.985] transition-all whitespace-nowrap shrink-0 shadow-[0_8px_24px_-8px_rgba(225,38,47,0.65)] cursor-pointer"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 sm:h-10 text-sm font-semibold text-white bg-[#E1262F] rounded-xl hover:bg-[#C81E26] active:scale-[0.985] transition-transform whitespace-nowrap shrink-0 shadow-[0_8px_24px_-8px_rgba(225,38,47,0.65)] cursor-pointer"
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               ADD ANOTHER OFFER
@@ -222,7 +227,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
               <button
                 type="button"
                 onClick={handleAdd}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 sm:h-10 text-sm font-semibold text-white bg-[#E1262F] rounded-xl hover:bg-[#C81E26] active:scale-[0.985] transition-all whitespace-nowrap shrink-0 shadow-[0_8px_24px_-8px_rgba(225,38,47,0.65)] cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 sm:h-10 text-sm font-semibold text-white bg-[#E1262F] rounded-xl hover:bg-[#C81E26] active:scale-[0.985] transition-transform whitespace-nowrap shrink-0 shadow-[0_8px_24px_-8px_rgba(225,38,47,0.65)] cursor-pointer"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Add First Offer Label
@@ -245,6 +250,17 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                 const hasErrors = Object.keys(errors).length > 0;
                 const shouldShowErrors =
                   showAllErrors || Boolean(touchedSubmitIds[entry.id]);
+                const showWasError =
+                  Boolean(errors.wasPrice) &&
+                  (shouldShowErrors || entry.wasPrice.trim() !== '');
+                const showNowError =
+                  Boolean(errors.nowPrice) &&
+                  (shouldShowErrors || entry.nowPrice.trim() !== '');
+                const showExpiryError =
+                  Boolean(errors.expiryDate) &&
+                  (shouldShowErrors || entry.expiryDate.trim() !== '');
+                const hasVisibleError =
+                  showWasError || showNowError || showExpiryError;
                 const isEditing =
                   Boolean(editingIds[entry.id]) || (showAllErrors && hasErrors);
 
@@ -258,7 +274,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     data-testid={`offer-entry-card-${index + 1}`}
                     className={`rounded-2xl liquid-glass-card transition-colors p-4 sm:p-5 ${
-                      shouldShowErrors && hasErrors
+                      hasVisibleError
                         ? 'border-red-400/60 ring-1 ring-red-400/25'
                         : 'hover:border-[var(--glass-border-hover)]'
                     }`}
@@ -276,7 +292,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                               .join(' · ')}
                           </span>
                         )}
-                        {shouldShowErrors && hasErrors && (
+                        {hasVisibleError && (
                           <span className="text-xs font-semibold text-[var(--danger-text)]">
                             Required fields incomplete
                           </span>
@@ -289,7 +305,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                             type="button"
                             onClick={() => handleDoneEdit(entry)}
                             aria-label={`Done editing Offer ${index + 1}`}
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 sm:h-8 text-xs font-semibold text-[var(--success-text)] bg-[var(--success-bg)] border border-[var(--success-border)] rounded-lg hover:bg-[var(--success-hover)] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 sm:h-8 text-xs font-semibold text-[var(--success-text)] bg-[var(--success-bg)] border border-[var(--success-border)] rounded-lg hover:bg-[var(--success-hover)] active:scale-[0.98] transition-transform whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             Done
@@ -318,7 +334,7 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                           type="button"
                           onClick={() => onRemoveOffer(entry.id)}
                           aria-label={`Remove Offer ${index + 1}`}
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 sm:h-8 text-xs font-semibold text-[var(--danger-text)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-lg hover:bg-[var(--danger-hover)] hover:text-[var(--danger-text-hover)] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 sm:h-8 text-xs font-semibold text-[var(--danger-text)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-lg hover:bg-[var(--danger-hover)] hover:text-[var(--danger-text-hover)] active:scale-[0.98] transition-transform whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           Remove
@@ -401,15 +417,15 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                             onKeyDown={(e) =>
                               handleFieldKeyDown(e, entry, index, 'wasPrice')
                             }
-                            placeholder="0.00"
-                            aria-invalid={Boolean(shouldShowErrors && errors.wasPrice)}
+                              placeholder="0.00"
+                            aria-invalid={showWasError}
                             className={`w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm tabular-nums ${
-                              shouldShowErrors && errors.wasPrice
+                              showWasError
                                 ? '!border-red-400/70 !bg-[var(--danger-input-bg)]'
                                 : ''
                             }`}
                           />
-                          {shouldShowErrors && errors.wasPrice && (
+                          {showWasError && (
                             <p className="mt-1.5 text-xs font-medium text-[var(--danger-text)]">
                               {errors.wasPrice}
                             </p>
@@ -439,14 +455,14 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                               handleFieldKeyDown(e, entry, index, 'nowPrice')
                             }
                             placeholder="0.00"
-                            aria-invalid={Boolean(shouldShowErrors && errors.nowPrice)}
+                            aria-invalid={showNowError}
                             className={`w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm tabular-nums ${
-                              shouldShowErrors && errors.nowPrice
+                              showNowError
                                 ? '!border-red-400/70 !bg-[var(--danger-input-bg)]'
                                 : ''
                             }`}
                           />
-                          {shouldShowErrors && errors.nowPrice && (
+                          {showNowError && (
                             <p className="mt-1.5 text-xs font-medium text-[var(--danger-text)]">
                               {errors.nowPrice}
                             </p>
@@ -474,14 +490,14 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                               onKeyDown={(e) =>
                                 handleFieldKeyDown(e, entry, index, 'expiryDate')
                               }
-                              aria-invalid={Boolean(shouldShowErrors && errors.expiryDate)}
+                              aria-invalid={showExpiryError}
                               className={`w-full sm:w-64 min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm tabular-nums ${
-                                shouldShowErrors && errors.expiryDate
+                                showExpiryError
                                   ? '!border-red-400/70 !bg-[var(--danger-input-bg)]'
                                   : ''
                               }`}
                             />
-                            {shouldShowErrors && errors.expiryDate && (
+                            {showExpiryError && (
                               <p className="mt-1.5 text-xs font-medium text-[var(--danger-text)]">
                                 {errors.expiryDate}
                               </p>
@@ -494,13 +510,21 @@ export const OfferEntryManager: React.FC<OfferEntryManagerProps> = ({
                         <div>
                           <span className="block text-xs text-[var(--text-muted)]">WAS Price</span>
                           <span className="mt-0.5 block font-semibold text-[var(--text-secondary)] line-through tabular-nums">
-                            {formatMvrPrice(entry.wasPrice, settings.showCurrencySymbol)}
+                            {parsePriceValue(entry.wasPrice) !== null
+                              ? formatMvrPrice(entry.wasPrice, settings.showCurrencySymbol)
+                              : settings.showCurrencySymbol
+                                ? 'MVR --.--'
+                                : '--.--'}
                           </span>
                         </div>
                         <div>
                           <span className="block text-xs text-[var(--text-muted)]">NOW Price</span>
                           <span className="mt-0.5 block font-bold text-[var(--accent-offer-text)] tabular-nums">
-                            {formatMvrPrice(entry.nowPrice, settings.showCurrencySymbol)}
+                            {parsePriceValue(entry.nowPrice) !== null
+                              ? formatMvrPrice(entry.nowPrice, settings.showCurrencySymbol)
+                              : settings.showCurrencySymbol
+                                ? 'MVR --.--'
+                                : '--.--'}
                           </span>
                         </div>
                         <div className="col-span-2 sm:col-span-1">

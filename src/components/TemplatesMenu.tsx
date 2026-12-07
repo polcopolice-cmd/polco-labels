@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Bookmark, ChevronDown, FolderOpen, Save, Trash2 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { LabelTemplate } from '../types/labels';
@@ -24,14 +25,62 @@ export const TemplatesMenu: React.FC<TemplatesMenuProps> = ({
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const [popoverCoords, setPopoverCoords] = useState<{
+    top?: number;
+    bottom?: number;
+    left?: number;
+    right?: number;
+    maxHeight: number;
+    isMobile: boolean;
+  } | null>(null);
+
+  const updatePopoverPosition = useCallback(() => {
+    if (!containerRef.current || typeof window === 'undefined') return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const isMobile = window.innerWidth < 640;
+    const spaceBelow = window.innerHeight - rect.bottom - 16;
+    const spaceAbove = rect.top - 16;
+    const openUpward = spaceBelow < 240 && spaceAbove > spaceBelow;
+    const maxHeight = Math.max(
+      180,
+      Math.min(420, openUpward ? spaceAbove : spaceBelow)
+    );
+
+    if (isMobile) {
+      setPopoverCoords({
+        top: openUpward ? undefined : Math.max(12, rect.bottom + 8),
+        bottom: openUpward ? Math.max(12, window.innerHeight - rect.top + 8) : undefined,
+        left: 16,
+        right: 16,
+        maxHeight,
+        isMobile: true,
+      });
+      return;
+    }
+    const popoverWidth = Math.min(384, window.innerWidth - 32);
+    const fitsLeft = rect.left + popoverWidth <= window.innerWidth - 16;
+    setPopoverCoords({
+      top: openUpward ? undefined : Math.max(12, rect.bottom + 8),
+      bottom: openUpward ? Math.max(12, window.innerHeight - rect.top + 8) : undefined,
+      left: fitsLeft ? rect.left : undefined,
+      right: fitsLeft ? undefined : Math.max(16, window.innerWidth - rect.right),
+      maxHeight,
+      isMobile: false,
+    });
+  }, []);
 
   useEffect(() => {
     if (!open) return;
+    updatePopoverPosition();
     const handleOutsideClick = (e: MouseEvent) => {
+      const target = e.target as Node;
       if (
         containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
+        !containerRef.current.contains(target) &&
+        (!popoverRef.current || !popoverRef.current.contains(target))
       ) {
         setOpen(false);
         setConfirmDeleteId(null);
@@ -45,11 +94,15 @@ export const TemplatesMenu: React.FC<TemplatesMenuProps> = ({
     };
     document.addEventListener('mousedown', handleOutsideClick);
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('resize', updatePopoverPosition);
+    window.addEventListener('scroll', updatePopoverPosition, true);
     return () => {
       document.removeEventListener('mousedown', handleOutsideClick);
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('resize', updatePopoverPosition);
+      window.removeEventListener('scroll', updatePopoverPosition, true);
     };
-  }, [open]);
+  }, [open, updatePopoverPosition]);
 
   const trimmedName = templateName.trim();
   const isUpdatingExisting =
@@ -71,21 +124,12 @@ export const TemplatesMenu: React.FC<TemplatesMenuProps> = ({
     );
   };
 
-  const [alignRight, setAlignRight] = useState(false);
-  const [mobileTopPx, setMobileTopPx] = useState<number | null>(null);
-
   const handleToggle = () => {
     setOpen((prev) => {
       const next = !prev;
       if (next) {
         setFeedback(null);
         setConfirmDeleteId(null);
-        if (containerRef.current && typeof window !== 'undefined') {
-          const rect = containerRef.current.getBoundingClientRect();
-          const popoverWidth = Math.min(384, window.innerWidth - 24);
-          setAlignRight(rect.left + popoverWidth > window.innerWidth - 16);
-          setMobileTopPx(Math.min(window.innerHeight - 320, rect.bottom + 8));
-        }
       }
       return next;
     });
@@ -99,7 +143,7 @@ export const TemplatesMenu: React.FC<TemplatesMenuProps> = ({
         aria-expanded={open}
         aria-haspopup="true"
         onClick={handleToggle}
-        className={`inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs sm:text-sm font-semibold rounded-xl transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+        className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-semibold rounded-xl transition-transform whitespace-nowrap shrink-0 cursor-pointer ${
           open
             ? 'liquid-glass-cta shadow-sm'
             : 'liquid-glass-btn'
@@ -115,25 +159,28 @@ export const TemplatesMenu: React.FC<TemplatesMenuProps> = ({
         />
       </button>
 
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            data-testid="templates-dropdown-panel"
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -3 }}
-            transition={{ duration: 0.1, ease: [0.16, 1, 0.3, 1] }}
-            style={
-              typeof window !== 'undefined' &&
-              window.innerWidth < 640 &&
-              mobileTopPx !== null
-                ? { top: `${Math.max(12, mobileTopPx)}px` }
-                : undefined
-            }
-            className={`fixed left-4 right-4 sm:absolute sm:top-full ${
-              alignRight ? 'sm:right-0 sm:left-auto' : 'sm:left-0 sm:right-auto'
-            } sm:mt-2 sm:w-96 rounded-2xl liquid-glass-popover z-50 overflow-hidden`}
-          >
+      {typeof document !== 'undefined' &&
+        createPortal(
+          <AnimatePresence>
+            {open && popoverCoords && (
+              <motion.div
+                ref={popoverRef}
+                data-testid="templates-dropdown-panel"
+                initial={{ opacity: 0, y: popoverCoords.bottom !== undefined ? 4 : -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: popoverCoords.bottom !== undefined ? 3 : -3 }}
+                transition={{ duration: 0.12, ease: [0.16, 1, 0.3, 1] }}
+                style={{
+                  position: 'fixed',
+                  top: popoverCoords.top !== undefined ? `${popoverCoords.top}px` : undefined,
+                  bottom: popoverCoords.bottom !== undefined ? `${popoverCoords.bottom}px` : undefined,
+                  left: popoverCoords.left !== undefined ? `${popoverCoords.left}px` : undefined,
+                  right: popoverCoords.right !== undefined ? `${popoverCoords.right}px` : undefined,
+                  width: popoverCoords.isMobile ? undefined : '24rem',
+                  maxHeight: `${popoverCoords.maxHeight}px`,
+                }}
+                className="flex flex-col rounded-2xl liquid-glass-popover z-50 overflow-hidden"
+              >
             {/* Save Current Form */}
             <form
               onSubmit={handleSave}
@@ -276,8 +323,10 @@ export const TemplatesMenu: React.FC<TemplatesMenuProps> = ({
               )}
             </div>
           </motion.div>
+            )}
+          </AnimatePresence>,
+          document.body
         )}
-      </AnimatePresence>
     </div>
   );
 };

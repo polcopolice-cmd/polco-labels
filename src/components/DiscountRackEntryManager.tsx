@@ -214,12 +214,13 @@ export const DiscountRackEntryManager: React.FC<
       });
       setPendingFocus({ id: entry.id, field: 'discountPercent' });
     } else {
-      const impliedPct =
-        calculateImpliedDiscountPercent(entry.wasPrice, entry.nowPrice) ??
-        entry.discountPercent;
+      const nextPct =
+        entry.discountPercent.trim() !== ''
+          ? entry.discountPercent
+          : (calculateImpliedDiscountPercent(entry.wasPrice, entry.nowPrice) ?? '');
       onUpdateDiscountRack(entry.id, {
         autoCalculate: false,
-        discountPercent: impliedPct,
+        discountPercent: nextPct,
       });
       setPendingFocus({ id: entry.id, field: 'nowPrice' });
     }
@@ -231,7 +232,10 @@ export const DiscountRackEntryManager: React.FC<
     index: number,
     field: DiscountRackField
   ) => {
-    if (e.key === '-') {
+    if (
+      e.key === '-' &&
+      (field === 'wasPrice' || field === 'discountPercent' || field === 'nowPrice')
+    ) {
       e.preventDefault();
       return;
     }
@@ -381,6 +385,17 @@ export const DiscountRackEntryManager: React.FC<
                 const hasErrors = Object.keys(errors).length > 0;
                 const shouldShowErrors =
                   showAllErrors || Boolean(touchedSubmitIds[entry.id]);
+                const showWasError =
+                  Boolean(errors.wasPrice) &&
+                  (shouldShowErrors || entry.wasPrice.trim() !== '');
+                const showPctError =
+                  Boolean(errors.discountPercent) &&
+                  (shouldShowErrors || entry.discountPercent.trim() !== '');
+                const showNowError =
+                  Boolean(errors.nowPrice) &&
+                  (shouldShowErrors || entry.nowPrice.trim() !== '');
+                const hasVisibleError =
+                  showWasError || showPctError || showNowError;
                 const isEditing =
                   Boolean(editingIds[entry.id]) || (showAllErrors && hasErrors);
 
@@ -408,7 +423,7 @@ export const DiscountRackEntryManager: React.FC<
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     data-testid={`discount-rack-entry-card-${index + 1}`}
                     className={`rounded-2xl liquid-glass-card p-4 ${
-                      shouldShowErrors && hasErrors
+                      hasVisibleError
                         ? 'border-red-400/60 ring-1 ring-red-400/25'
                         : 'hover:border-[var(--glass-border-hover)]'
                     }`}
@@ -444,7 +459,7 @@ export const DiscountRackEntryManager: React.FC<
                             )}
                           </>
                         )}
-                        {shouldShowErrors && hasErrors && (
+                        {hasVisibleError && (
                           <span className="text-xs font-semibold text-[var(--danger-text)]">
                             Check required price / discount
                           </span>
@@ -622,16 +637,14 @@ export const DiscountRackEntryManager: React.FC<
                                 handleFieldKeyDown(e, entry, index, 'wasPrice')
                               }
                               placeholder="0.00"
-                              aria-invalid={Boolean(
-                                shouldShowErrors && errors.wasPrice
-                              )}
+                              aria-invalid={showWasError}
                               className={`w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm tabular-nums ${
-                                shouldShowErrors && errors.wasPrice
+                                showWasError
                                   ? '!border-red-400/70 !bg-[var(--danger-input-bg)]'
                                   : ''
                               }`}
                             />
-                            {shouldShowErrors && errors.wasPrice && (
+                            {showWasError && (
                               <p className="mt-1.5 text-xs font-medium text-[var(--danger-text)]">
                                 {errors.wasPrice}
                               </p>
@@ -666,16 +679,14 @@ export const DiscountRackEntryManager: React.FC<
                                 )
                               }
                               placeholder="e.g. 20"
-                              aria-invalid={Boolean(
-                                shouldShowErrors && errors.discountPercent
-                              )}
+                              aria-invalid={showPctError}
                               className={`w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm tabular-nums ${
-                                shouldShowErrors && errors.discountPercent
+                                showPctError
                                   ? '!border-red-400/70 !bg-[var(--danger-input-bg)]'
                                   : ''
                               }`}
                             />
-                            {shouldShowErrors && errors.discountPercent && (
+                            {showPctError && (
                               <p className="mt-1.5 text-xs font-medium text-[var(--danger-text)]">
                                 {errors.discountPercent}
                               </p>
@@ -718,20 +729,18 @@ export const DiscountRackEntryManager: React.FC<
                               placeholder={
                                 entry.autoCalculate ? 'Auto' : '0.00'
                               }
-                              aria-invalid={Boolean(
-                                shouldShowErrors && errors.nowPrice
-                              )}
+                              aria-invalid={showNowError}
                               className={`w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm tabular-nums ${
                                 entry.autoCalculate
                                   ? 'opacity-80 cursor-default'
                                   : ''
                               } ${
-                                shouldShowErrors && errors.nowPrice
+                                showNowError
                                   ? '!border-red-400/70 !bg-[var(--danger-input-bg)]'
                                   : ''
                               }`}
                             />
-                            {shouldShowErrors && errors.nowPrice && (
+                            {showNowError && (
                               <p className="mt-1.5 text-xs font-medium text-[var(--danger-text)]">
                                 {errors.nowPrice}
                               </p>

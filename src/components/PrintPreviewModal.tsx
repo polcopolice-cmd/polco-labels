@@ -138,7 +138,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeScope('all')}
-                  className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     scope === 'all'
                       ? 'liquid-glass-cta shadow-sm'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--subtle-hover)]'
@@ -149,7 +149,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeScope('offer')}
-                  className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     scope === 'offer'
                       ? 'liquid-glass-cta shadow-sm'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--subtle-hover)]'
@@ -160,7 +160,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeScope('rack')}
-                  className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     scope === 'rack'
                       ? 'liquid-glass-cta shadow-sm'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--subtle-hover)]'
@@ -171,7 +171,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeScope('newArrival')}
-                  className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     scope === 'newArrival'
                       ? 'liquid-glass-cta shadow-sm'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--subtle-hover)]'
@@ -182,7 +182,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onChangeScope('discountRack')}
-                  className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     scope === 'discountRack'
                       ? 'liquid-glass-cta shadow-sm'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--subtle-hover)]'

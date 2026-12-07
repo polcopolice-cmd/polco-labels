@@ -816,6 +816,27 @@ test('Discount Rack supports switching between 2x3 (9/page) and 3x2 (10/page) la
   assert.equal(summary3x2.totalPages, 2);
 });
 
+test('hardened numeric parsers handle MVR/thousands commas and reject scientific/hex notation', () => {
+  assert.equal(parsePriceValue('1,250.00'), 1250);
+  assert.equal(parsePriceValue('MVR 1,250.50'), 1250.5);
+  assert.equal(parsePriceValue('1e5'), null);
+  assert.equal(parsePriceValue('0x10'), null);
+  assert.equal(parsePriceValue('+50'), null);
+  assert.equal(parseNonNegativePriceValue('0'), 0);
+  assert.equal(parseNonNegativePriceValue('MVR 0.00'), 0);
+  assert.equal(parseNonNegativePriceValue('1e2'), null);
+  assert.equal(parseDiscountPercent('12.75%'), 12.75);
+  assert.equal(parseDiscountPercent('1e1'), null);
+  assert.equal(parseDiscountPercent('0x14'), null);
+  assert.equal(formatMvrPrice('0', true), 'MVR 0.00');
+  assert.equal(formatMvrPrice('1,250.00', true), 'MVR 1,250.00');
+  assert.equal(formatDiscountPercentBadge('12.75'), '12.75% OFF');
+  assert.equal(formatDiscountPercentBadge('5.5'), '5.5% OFF');
 
-
-
+  const offerWithNumericName = parseBulkOfferText('101, 50.00, 39.00');
+  assert.equal(offerWithNumericName.errors.length, 0);
+  assert.equal(offerWithNumericName.entries.length, 1);
+  assert.equal(offerWithNumericName.entries[0].itemName, '101');
+  assert.equal(offerWithNumericName.entries[0].wasPrice, '50.00');
+  assert.equal(offerWithNumericName.entries[0].nowPrice, '39.00');
+});

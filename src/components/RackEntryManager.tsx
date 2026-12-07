@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Check, ClipboardPaste, Copy, Layers, Pencil, Plus, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { LabelSettings, RackLabelEntry } from '../types/labels';
-import { formatMvrPrice, validateRackEntry } from '../utils/formatting';
+import { formatMvrPrice, parsePriceValue, validateRackEntry } from '../utils/formatting';
 import {
   getNextRackTarget,
   isArrowKey,
@@ -99,6 +99,10 @@ export const RackEntryManager: React.FC<RackEntryManagerProps> = ({
     index: number,
     field: RackField
   ) => {
+    if (e.key === '-' && field === 'rackPrice') {
+      e.preventDefault();
+      return;
+    }
     if (isArrowKey(e.key)) {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const direction = e.key === 'ArrowLeft' ? 'left' : 'right';
@@ -222,6 +226,9 @@ export const RackEntryManager: React.FC<RackEntryManagerProps> = ({
                 const hasErrors = Object.keys(errors).length > 0;
                 const shouldShowErrors =
                   showAllErrors || Boolean(touchedSubmitIds[entry.id]);
+                const showPriceError =
+                  Boolean(errors.rackPrice) &&
+                  (shouldShowErrors || entry.rackPrice.trim() !== '');
                 const isEditing =
                   Boolean(editingIds[entry.id]) || (showAllErrors && hasErrors);
 
@@ -235,7 +242,7 @@ export const RackEntryManager: React.FC<RackEntryManagerProps> = ({
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     data-testid={`rack-entry-card-${index + 1}`}
                     className={`rounded-2xl liquid-glass-card transition-colors p-4 ${
-                      shouldShowErrors && hasErrors
+                      showPriceError
                         ? 'border-red-400/60 ring-1 ring-red-400/25'
                         : 'hover:border-[var(--glass-border-hover)]'
                     }`}
@@ -248,10 +255,14 @@ export const RackEntryManager: React.FC<RackEntryManagerProps> = ({
                         {!isEditing && (
                           <>
                             <span className="text-sm font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
-                              {formatMvrPrice(
-                                entry.rackPrice,
-                                settings.showCurrencySymbol
-                              )}
+                              {parsePriceValue(entry.rackPrice) !== null
+                                ? formatMvrPrice(
+                                    entry.rackPrice,
+                                    settings.showCurrencySymbol
+                                  )
+                                : settings.showCurrencySymbol
+                                  ? 'MVR --.--'
+                                  : '--.--'}
                             </span>
                             {(entry.itemName.trim() || entry.productCode.trim()) && (
                               <span className="text-sm text-[var(--text-muted)] truncate">
@@ -262,7 +273,7 @@ export const RackEntryManager: React.FC<RackEntryManagerProps> = ({
                             )}
                           </>
                         )}
-                        {shouldShowErrors && hasErrors && (
+                        {showPriceError && (
                           <span className="text-xs font-semibold text-[var(--danger-text)]">
                             Price required
                           </span>
@@ -275,7 +286,7 @@ export const RackEntryManager: React.FC<RackEntryManagerProps> = ({
                             type="button"
                             onClick={() => handleDoneEdit(entry)}
                             aria-label={`Done editing Rack ${index + 1}`}
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 sm:h-8 text-xs font-semibold text-[var(--success-text)] bg-[var(--success-bg)] border border-[var(--success-border)] rounded-lg hover:bg-[var(--success-hover)] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 sm:h-8 text-xs font-semibold text-[var(--success-text)] bg-[var(--success-bg)] border border-[var(--success-border)] rounded-lg hover:bg-[var(--success-hover)] active:scale-[0.98] transition-transform whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             Done
@@ -304,7 +315,7 @@ export const RackEntryManager: React.FC<RackEntryManagerProps> = ({
                           type="button"
                           onClick={() => onRemoveRack(entry.id)}
                           aria-label={`Remove Rack ${index + 1}`}
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 sm:h-8 text-xs font-semibold text-[var(--danger-text)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-lg hover:bg-[var(--danger-hover)] hover:text-[var(--danger-text-hover)] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 sm:h-8 text-xs font-semibold text-[var(--danger-text)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-lg hover:bg-[var(--danger-hover)] hover:text-[var(--danger-text-hover)] active:scale-[0.98] transition-transform whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           Remove
@@ -387,14 +398,14 @@ export const RackEntryManager: React.FC<RackEntryManagerProps> = ({
                               handleFieldKeyDown(e, entry, index, 'rackPrice')
                             }
                             placeholder="0.00"
-                            aria-invalid={Boolean(shouldShowErrors && errors.rackPrice)}
+                            aria-invalid={showPriceError}
                             className={`w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm tabular-nums ${
-                              shouldShowErrors && errors.rackPrice
+                              showPriceError
                                 ? '!border-red-400/70 !bg-[var(--danger-input-bg)]'
                                 : ''
                             }`}
                           />
-                          {shouldShowErrors && errors.rackPrice && (
+                          {showPriceError && (
                             <p className="mt-1.5 text-xs font-medium text-[var(--danger-text)]">
                               {errors.rackPrice}
                             </p>

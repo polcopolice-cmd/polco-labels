@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { LabelSettings, NewArrivalLabelEntry } from '../types/labels';
-import { formatMvrPrice, validateNewArrivalEntry } from '../utils/formatting';
+import { formatMvrPrice, parsePriceValue, validateNewArrivalEntry } from '../utils/formatting';
 import {
   getNextNewArrivalTarget,
   isArrowKey,
@@ -112,6 +112,10 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
     index: number,
     field: NewArrivalField
   ) => {
+    if (e.key === '-' && field === 'price') {
+      e.preventDefault();
+      return;
+    }
     if (isArrowKey(e.key)) {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         const direction = e.key === 'ArrowLeft' ? 'left' : 'right';
@@ -189,7 +193,7 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
             <button
               type="button"
               onClick={handleAdd}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 sm:h-10 text-sm font-semibold text-[#FACC15] bg-[#0B1F4D] border border-[#FACC15]/50 rounded-xl hover:bg-[#102A66] active:scale-[0.985] transition-all whitespace-nowrap shrink-0 shadow-sm cursor-pointer"
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 sm:h-10 text-sm font-semibold text-[#FACC15] bg-[#0B1F4D] border border-[#FACC15]/50 rounded-xl hover:bg-[#102A66] active:scale-[0.985] transition-transform whitespace-nowrap shrink-0 shadow-sm cursor-pointer"
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               ADD NEW ARRIVAL
@@ -212,7 +216,7 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
               <button
                 type="button"
                 onClick={handleAdd}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 sm:h-10 text-sm font-semibold text-[#FACC15] bg-[#0B1F4D] border border-[#FACC15]/50 rounded-xl hover:bg-[#102A66] active:scale-[0.985] transition-all whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 min-h-[44px] sm:min-h-0 sm:h-10 text-sm font-semibold text-[#FACC15] bg-[#0B1F4D] border border-[#FACC15]/50 rounded-xl hover:bg-[#102A66] active:scale-[0.985] transition-transform whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
               >
                 <Plus className="h-4 w-4" aria-hidden="true" />
                 Add First New Arrival
@@ -235,6 +239,9 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
                 const hasErrors = Object.keys(errors).length > 0;
                 const shouldShowErrors =
                   showAllErrors || Boolean(touchedSubmitIds[entry.id]);
+                const showPriceError =
+                  Boolean(errors.price) &&
+                  (shouldShowErrors || entry.price.trim() !== '');
                 const isEditing =
                   Boolean(editingIds[entry.id]) || (showAllErrors && hasErrors);
 
@@ -248,7 +255,7 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
                     transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
                     data-testid={`new-arrival-entry-card-${index + 1}`}
                     className={`rounded-2xl liquid-glass-card transition-colors p-4 ${
-                      shouldShowErrors && hasErrors
+                      showPriceError
                         ? 'border-red-400/60 ring-1 ring-red-400/25'
                         : 'hover:border-[var(--glass-border-hover)]'
                     }`}
@@ -261,10 +268,14 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
                         {!isEditing && (
                           <>
                             <span className="text-sm font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
-                              {formatMvrPrice(
-                                entry.price,
-                                settings.showCurrencySymbol
-                              )}
+                              {parsePriceValue(entry.price) !== null
+                                ? formatMvrPrice(
+                                    entry.price,
+                                    settings.showCurrencySymbol
+                                  )
+                                : settings.showCurrencySymbol
+                                  ? 'MVR --.--'
+                                  : '--.--'}
                             </span>
                             {(entry.itemName.trim() || entry.productCode.trim()) && (
                               <span className="text-sm text-[var(--text-muted)] truncate">
@@ -275,7 +286,7 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
                             )}
                           </>
                         )}
-                        {shouldShowErrors && hasErrors && (
+                        {showPriceError && (
                           <span className="text-xs font-semibold text-[var(--danger-text)]">
                             Price required
                           </span>
@@ -288,7 +299,7 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
                             type="button"
                             onClick={() => handleDoneEdit(entry)}
                             aria-label={`Done editing New Arrival ${index + 1}`}
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 sm:h-8 text-xs font-semibold text-[var(--success-text)] bg-[var(--success-bg)] border border-[var(--success-border)] rounded-lg hover:bg-[var(--success-hover)] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 sm:h-8 text-xs font-semibold text-[var(--success-text)] bg-[var(--success-bg)] border border-[var(--success-border)] rounded-lg hover:bg-[var(--success-hover)] active:scale-[0.98] transition-transform whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <Check className="h-3.5 w-3.5" aria-hidden="true" />
                             Done
@@ -317,7 +328,7 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
                           type="button"
                           onClick={() => onRemoveNewArrival(entry.id)}
                           aria-label={`Remove New Arrival ${index + 1}`}
-                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 sm:h-8 text-xs font-semibold text-[var(--danger-text)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-lg hover:bg-[var(--danger-hover)] hover:text-[var(--danger-text-hover)] active:scale-[0.98] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[38px] sm:min-h-0 sm:h-8 text-xs font-semibold text-[var(--danger-text)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-lg hover:bg-[var(--danger-hover)] hover:text-[var(--danger-text-hover)] active:scale-[0.98] transition-transform whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                           Remove
@@ -400,14 +411,14 @@ export const NewArrivalEntryManager: React.FC<NewArrivalEntryManagerProps> = ({
                               handleFieldKeyDown(e, entry, index, 'price')
                             }
                             placeholder="0.00"
-                            aria-invalid={Boolean(shouldShowErrors && errors.price)}
+                            aria-invalid={showPriceError}
                             className={`w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm tabular-nums ${
-                              shouldShowErrors && errors.price
+                              showPriceError
                                 ? '!border-red-400/70 !bg-[var(--danger-input-bg)]'
                                 : ''
                             }`}
                           />
-                          {shouldShowErrors && errors.price && (
+                          {showPriceError && (
                             <p className="mt-1.5 text-xs font-medium text-[var(--danger-text)]">
                               {errors.price}
                             </p>

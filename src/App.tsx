@@ -563,7 +563,7 @@ export default function App() {
 
             <nav
               aria-label="Primary sections"
-              className="hidden md:flex items-center gap-6 text-sm font-medium text-[var(--text-muted)]"
+              className="hidden lg:flex items-center gap-5 xl:gap-6 text-sm font-medium text-[var(--text-muted)]"
             >
               <button
                 type="button"
@@ -782,7 +782,7 @@ export default function App() {
               >
                 <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
                   <div
-                    className={`flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl transition-all duration-200 ${
+                    className={`flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 ${
                       activeSection === 'newArrival'
                         ? 'bg-[#0B1F4D] text-[#FACC15] border border-[#FACC15]/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_20px_-6px_rgba(11,31,77,0.65)]'
                         : 'bg-[#0B1F4D]/85 border border-[#FACC15]/40 text-[#FACC15] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
@@ -841,12 +841,12 @@ export default function App() {
             </div>
 
             {/* Print & Formatting Toolbar */}
-            <div className="relative z-20 mt-4 rounded-2xl liquid-glass-panel px-3.5 py-3.5 sm:px-4 sm:py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full xl:w-auto">
+            <div className="relative z-20 mt-4 rounded-2xl liquid-glass-panel px-3.5 py-3.5 sm:px-4 sm:py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-2">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1.5 w-full xl:w-auto">
                 <button
                   type="button"
                   onClick={() => openPrintPreview('all')}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-semibold rounded-xl liquid-glass-btn whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-semibold rounded-xl liquid-glass-btn whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   Print Preview
@@ -856,7 +856,7 @@ export default function App() {
                   type="button"
                   onClick={() => triggerPrint('offer')}
                   aria-label={`Print Offer Labels (${offerSummary.totalPages} ${offerSummary.totalPages === 1 ? 'page' : 'pages'})`}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-semibold text-[var(--accent-offer-text)] bg-[var(--accent-offer-soft)] border border-[var(--accent-offer-border)] rounded-xl hover:bg-[#E1262F] hover:text-white active:scale-[0.985] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-semibold text-[var(--accent-offer-text)] bg-[var(--accent-offer-soft)] border border-[var(--accent-offer-border)] rounded-xl hover:bg-[#E1262F] hover:text-white active:scale-[0.985] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Printer className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Print Offer ({offerSummary.totalPages}p)</span>
@@ -866,7 +866,7 @@ export default function App() {
                   type="button"
                   onClick={() => triggerPrint('rack')}
                   aria-label={`Print Rack Labels (${rackSummary.totalPages} ${rackSummary.totalPages === 1 ? 'page' : 'pages'})`}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-semibold rounded-xl liquid-glass-btn whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-semibold rounded-xl liquid-glass-btn whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Printer className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Print Rack ({rackSummary.totalPages}p)</span>
@@ -876,7 +876,7 @@ export default function App() {
                   type="button"
                   onClick={() => triggerPrint('newArrival')}
                   aria-label={`Print New Arrival Labels (${newArrivalSummary.totalPages} ${newArrivalSummary.totalPages === 1 ? 'page' : 'pages'})`}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-semibold text-[#FACC15] bg-[#0B1F4D] border border-[#FACC15]/50 rounded-xl hover:bg-[#102A66] active:scale-[0.985] transition-all whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-semibold text-[#FACC15] bg-[#0B1F4D] border border-[#FACC15]/50 rounded-xl hover:bg-[#102A66] active:scale-[0.985] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Printer className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Print New ({newArrivalSummary.totalPages}p)</span>
@@ -886,7 +886,7 @@ export default function App() {
                   type="button"
                   onClick={() => triggerPrint('discountRack')}
                   aria-label={`Print Discount Rack Labels (${discountRackSummary.totalPages} ${discountRackSummary.totalPages === 1 ? 'page' : 'pages'})`}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-extrabold text-[#0F172A] bg-[#FACC15] border border-[#D91A22]/70 rounded-xl hover:bg-[#FDE047] active:scale-[0.985] transition-transform whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-extrabold text-[#0F172A] bg-[#FACC15] border border-[#D91A22]/70 rounded-xl hover:bg-[#FDE047] active:scale-[0.985] transition-transform whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Printer className="h-3.5 w-3.5 shrink-0 text-[#D91A22]" aria-hidden="true" />
                   <span>Print Discount ({discountRackSummary.totalPages}p)</span>
@@ -897,7 +897,7 @@ export default function App() {
                     type="button"
                     onClick={() => triggerPrint('all')}
                     aria-label={`Print All Labels (${allSummary.totalPages} ${allSummary.totalPages === 1 ? 'page' : 'pages'})`}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-semibold rounded-xl liquid-glass-cta whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
+                    className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-semibold rounded-xl liquid-glass-cta whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
                   >
                     <Printer className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>Print All ({allSummary.totalPages}p)</span>
@@ -905,7 +905,7 @@ export default function App() {
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-start xl:justify-end sm:gap-2.5 w-full xl:w-auto pt-2.5 border-t border-[var(--divider)] xl:pt-0 xl:border-t-0">
+              <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-start xl:justify-end sm:gap-1.5 w-full xl:w-auto pt-2.5 border-t border-[var(--divider)] xl:pt-0 xl:border-t-0">
                 <TemplatesMenu
                   templates={templates}
                   hasEntries={hasAnyEntries}
@@ -914,7 +914,7 @@ export default function App() {
                   onDeleteTemplate={handleDeleteTemplate}
                 />
 
-                <label className="inline-flex items-center justify-center sm:justify-start gap-2 min-h-[42px] sm:min-h-0 sm:h-9 px-3 sm:px-2 rounded-xl liquid-glass-chip sm:border-transparent sm:bg-transparent sm:shadow-none text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer select-none whitespace-nowrap">
+                <label className="inline-flex items-center justify-center sm:justify-start gap-1.5 min-h-[42px] sm:min-h-0 sm:h-9 px-3 sm:px-1.5 rounded-xl liquid-glass-chip sm:border-transparent sm:bg-transparent sm:shadow-none text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer select-none whitespace-nowrap">
                   <input
                     type="checkbox"
                     checked={settings.showCurrencySymbol}
@@ -929,7 +929,7 @@ export default function App() {
                   Show MVR
                 </label>
 
-                <label className="inline-flex items-center justify-center sm:justify-start gap-2 min-h-[42px] sm:min-h-0 sm:h-9 px-3 sm:px-2 rounded-xl liquid-glass-chip sm:border-transparent sm:bg-transparent sm:shadow-none text-xs sm:text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer select-none whitespace-nowrap">
+                <label className="inline-flex items-center justify-center sm:justify-start gap-1.5 min-h-[42px] sm:min-h-0 sm:h-9 px-3 sm:px-1.5 rounded-xl liquid-glass-chip sm:border-transparent sm:bg-transparent sm:shadow-none text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer select-none whitespace-nowrap">
                   <input
                     type="checkbox"
                     checked={settings.showCutGuides}
@@ -948,7 +948,7 @@ export default function App() {
                   type="button"
                   onClick={() => setConfirmClearOpen(true)}
                   disabled={!hasAnyEntries}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 sm:h-9 text-xs font-semibold text-[var(--danger-text)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-xl hover:bg-[var(--danger-hover)] hover:text-[var(--danger-text-hover)] active:scale-[0.985] disabled:opacity-35 disabled:cursor-not-allowed transition-transform whitespace-nowrap shrink-0 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                  className="inline-flex items-center justify-center gap-1.5 px-2.5 py-2 sm:py-1.5 min-h-[42px] sm:min-h-0 sm:h-9 text-xs font-semibold text-[var(--danger-text)] bg-[var(--danger-bg)] border border-[var(--danger-border)] rounded-xl hover:bg-[var(--danger-hover)] hover:text-[var(--danger-text-hover)] active:scale-[0.985] disabled:opacity-35 disabled:cursor-not-allowed transition-transform whitespace-nowrap shrink-0 cursor-pointer shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
                 >
                   <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   Clear All
