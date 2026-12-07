@@ -216,6 +216,11 @@ export const TemplatesMenu: React.FC<TemplatesMenuProps> = ({
                                 tpl.newArrivals.length === 1 ? 'new arrival' : 'new arrivals'
                               }`
                             : ''}
+                          {tpl.discountRacks?.length
+                            ? ` · ${tpl.discountRacks.length} ${
+                                tpl.discountRacks.length === 1 ? 'discount' : 'discounts'
+                              }`
+                            : ''}
                         </span>
                       </button>
 

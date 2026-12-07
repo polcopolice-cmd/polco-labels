@@ -1,4 +1,5 @@
 import type {
+  DiscountRackLabelEntry,
   LabelSettings,
   NewArrivalLabelEntry,
   OfferLabelEntry,
@@ -11,6 +12,7 @@ export interface StoredWorkspaceState {
   offers: OfferLabelEntry[];
   racks: RackLabelEntry[];
   newArrivals: NewArrivalLabelEntry[];
+  discountRacks: DiscountRackLabelEntry[];
   settings: LabelSettings;
   initialized: boolean;
 }
@@ -19,6 +21,7 @@ export const DEFAULT_SETTINGS: LabelSettings = {
   showCurrencySymbol: true,
   showCutGuides: true,
   showReferenceOnOfferLabel: false,
+  discountRackSize: '2x3',
 };
 
 export function createEmptyOfferEntry(): OfferLabelEntry {
@@ -50,6 +53,18 @@ export function createEmptyNewArrivalEntry(): NewArrivalLabelEntry {
   };
 }
 
+export function createEmptyDiscountRackEntry(): DiscountRackLabelEntry {
+  return {
+    id: `discount-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    itemName: '',
+    productCode: '',
+    wasPrice: '',
+    discountPercent: '',
+    nowPrice: '',
+    autoCalculate: true,
+  };
+}
+
 export function loadWorkspaceState(): StoredWorkspaceState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
@@ -58,6 +73,7 @@ export function loadWorkspaceState(): StoredWorkspaceState {
         offers: [],
         racks: [],
         newArrivals: [],
+        discountRacks: [],
         settings: DEFAULT_SETTINGS,
         initialized: true,
       };
@@ -69,6 +85,8 @@ export function loadWorkspaceState(): StoredWorkspaceState {
       typeof r?.id === 'string' && /^rack-\d{13}-/.test(r.id);
     const isUserCreatedNewArrival = (a: NewArrivalLabelEntry) =>
       typeof a?.id === 'string' && /^arrival-\d{13}-/.test(a.id);
+    const isUserCreatedDiscountRack = (d: DiscountRackLabelEntry) =>
+      typeof d?.id === 'string' && /^discount-\d{13}-/.test(d.id);
 
     const offers = Array.isArray(parsed.offers)
       ? parsed.offers.filter(isUserCreatedOffer)
@@ -79,14 +97,29 @@ export function loadWorkspaceState(): StoredWorkspaceState {
     const newArrivals = Array.isArray(parsed.newArrivals)
       ? parsed.newArrivals.filter(isUserCreatedNewArrival)
       : [];
+    const discountRacks = Array.isArray(parsed.discountRacks)
+      ? parsed.discountRacks.filter(isUserCreatedDiscountRack).map((d) => ({
+          id: d.id,
+          itemName: String(d.itemName ?? ''),
+          productCode: String(d.productCode ?? ''),
+          wasPrice: String(d.wasPrice ?? ''),
+          discountPercent: String(d.discountPercent ?? ''),
+          nowPrice: String(d.nowPrice ?? ''),
+          autoCalculate:
+            typeof d.autoCalculate === 'boolean' ? d.autoCalculate : true,
+        }))
+      : [];
 
     return {
       offers,
       racks,
       newArrivals,
+      discountRacks,
       settings: {
         ...DEFAULT_SETTINGS,
         ...(parsed.settings ?? {}),
+        discountRackSize:
+          parsed.settings?.discountRackSize === '3x2' ? '3x2' : '2x3',
       },
       initialized: true,
     };
@@ -95,6 +128,7 @@ export function loadWorkspaceState(): StoredWorkspaceState {
       offers: [],
       racks: [],
       newArrivals: [],
+      discountRacks: [],
       settings: DEFAULT_SETTINGS,
       initialized: true,
     };
@@ -115,6 +149,7 @@ export function clearWorkspaceStorage(): void {
       offers: [],
       racks: [],
       newArrivals: [],
+      discountRacks: [],
       settings: DEFAULT_SETTINGS,
       initialized: true,
     };

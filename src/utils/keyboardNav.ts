@@ -153,3 +153,60 @@ export function getNextNewArrivalTarget(
   return index - 1 >= 0 ? { index: index - 1, field: 'price' } : null;
 }
 
+export type DiscountRackField =
+  | 'itemName'
+  | 'productCode'
+  | 'wasPrice'
+  | 'discountPercent'
+  | 'nowPrice';
+
+export function getNextDiscountRackTarget(
+  index: number,
+  total: number,
+  field: DiscountRackField,
+  key: ArrowKey,
+  allowNowPriceEdit: boolean
+): { index: number; field: DiscountRackField } | null {
+  if (total <= 0 || index < 0 || index >= total) return null;
+
+  const order: DiscountRackField[] = allowNowPriceEdit
+    ? ['itemName', 'productCode', 'wasPrice', 'discountPercent', 'nowPrice']
+    : ['itemName', 'productCode', 'wasPrice', 'discountPercent'];
+
+  if (key === 'ArrowDown') {
+    if (field === 'itemName') return { index, field: 'wasPrice' };
+    if (field === 'productCode') return { index, field: 'discountPercent' };
+    if (
+      (field === 'wasPrice' || field === 'discountPercent') &&
+      allowNowPriceEdit
+    ) {
+      return { index, field: 'nowPrice' };
+    }
+    return index + 1 < total ? { index: index + 1, field: 'itemName' } : null;
+  }
+
+  if (key === 'ArrowUp') {
+    if (field === 'nowPrice') return { index, field: 'discountPercent' };
+    if (field === 'wasPrice') return { index, field: 'itemName' };
+    if (field === 'discountPercent') return { index, field: 'productCode' };
+    return index - 1 >= 0
+      ? { index: index - 1, field: order[order.length - 1] }
+      : null;
+  }
+
+  const pos = order.indexOf(field);
+  if (key === 'ArrowRight') {
+    if (pos !== -1 && pos < order.length - 1) {
+      return { index, field: order[pos + 1] };
+    }
+    return index + 1 < total ? { index: index + 1, field: 'itemName' } : null;
+  }
+
+  if (pos > 0) {
+    return { index, field: order[pos - 1] };
+  }
+  return index - 1 >= 0
+    ? { index: index - 1, field: order[order.length - 1] }
+    : null;
+}
+

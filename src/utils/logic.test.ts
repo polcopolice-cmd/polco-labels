@@ -10,7 +10,12 @@ import {
   validateOfferEntry,
   validateRackEntry,
 } from './formatting';
-import { A4_SPEC, buildA4Pages, calculatePrintSummary } from './pagination';
+import {
+  A4_SPEC,
+  buildA4Pages,
+  calculatePrintSummary,
+  getDiscountRackA4Spec,
+} from './pagination';
 import type { OfferLabelEntry, RackLabelEntry } from '../types/labels';
 
 test('parsePriceValue handles valid decimals and rejects empty/non-positive', () => {
@@ -529,5 +534,261 @@ test('parseBulkNewArrivalText, duplicate, keyboard nav, and templates support Ne
   assert.notEqual(cloned.newArrivals[0].id, bulk.entries[2].id);
   assert.equal(cloned.newArrivals[0].itemName, 'Linen Shirt');
 });
+
+import {
+  calculateDiscountedPrice,
+  formatDiscountPercentBadge,
+  getDiscountRackTypography,
+  isDiscountRackEntryValid,
+  parseDiscountPercent,
+  parseNonNegativePriceValue,
+  resolveDiscountPercentBadge,
+  validateDiscountRackEntry,
+} from './formatting';
+import {
+  createDuplicatedDiscountRack,
+  parseBulkDiscountRackText,
+} from './bulkImport';
+import { getNextDiscountRackTarget } from './keyboardNav';
+import type { DiscountRackLabelEntry } from '../types/labels';
+
+test('calculateDiscountedPrice computes Final Price = Original - (Original * % / 100) accurately', () => {
+  assert.equal(calculateDiscountedPrice('100', '20'), '80.00');
+  assert.equal(calculateDiscountedPrice('100.00', '20'), '80.00');
+  assert.equal(calculateDiscountedPrice('49.95', '15'), '42.46');
+  assert.equal(calculateDiscountedPrice('100', ''), '100.00');
+  assert.equal(calculateDiscountedPrice('100', '100'), '0.00');
+  assert.equal(calculateDiscountedPrice('100', '0'), '100.00');
+  assert.equal(calculateDiscountedPrice('-10', '20'), null);
+  assert.equal(calculateDiscountedPrice('100', '-5'), null);
+  assert.equal(calculateDiscountedPrice('100', '105'), null);
+  assert.equal(calculateDiscountedPrice('', '20'), null);
+
+  assert.equal(parseDiscountPercent('25.5'), 25.5);
+  assert.equal(parseDiscountPercent('20%'), 20);
+  assert.equal(parseDiscountPercent('-1'), null);
+  assert.equal(parseDiscountPercent('101'), null);
+  assert.equal(parseNonNegativePriceValue('0'), 0);
+  assert.equal(parseNonNegativePriceValue('-0.5'), null);
+  assert.equal(formatDiscountPercentBadge('20'), '20% OFF');
+  assert.equal(formatDiscountPercentBadge('20%'), '20% OFF');
+  assert.equal(formatDiscountPercentBadge('0'), null);
+
+  assert.equal(resolveDiscountPercentBadge('20', '100', '80'), '20% OFF');
+  assert.equal(resolveDiscountPercentBadge('', '100', '75'), '25% OFF');
+  assert.equal(resolveDiscountPercentBadge('', '100', '100'), null);
+});
+
+test('validateDiscountRackEntry enforces WAS > 0, optional 0-100%, and manual vs auto final price', () => {
+  const validAuto: DiscountRackLabelEntry = {
+    id: 'd1',
+    itemName: '',
+    productCode: '',
+    wasPrice: '100.00',
+    discountPercent: '20',
+    nowPrice: '80.00',
+    autoCalculate: true,
+  };
+  assert.equal(isDiscountRackEntryValid(validAuto), true);
+
+  const invalidPct: DiscountRackLabelEntry = {
+    ...validAuto,
+    discountPercent: '120',
+  };
+  assert.ok(validateDiscountRackEntry(invalidPct).discountPercent);
+  assert.equal(isDiscountRackEntryValid(invalidPct), false);
+
+  const invalidNegWas: DiscountRackLabelEntry = {
+    ...validAuto,
+    wasPrice: '-50',
+  };
+  assert.ok(validateDiscountRackEntry(invalidNegWas).wasPrice);
+  assert.equal(isDiscountRackEntryValid(invalidNegWas), false);
+
+  const validManual: DiscountRackLabelEntry = {
+    id: 'd2',
+    itemName: 'Jacket',
+    productCode: 'JK-1',
+    wasPrice: '200.00',
+    discountPercent: '',
+    nowPrice: '145.50',
+    autoCalculate: false,
+  };
+  assert.equal(isDiscountRackEntryValid(validManual), true);
+
+  const invalidManualEmpty: DiscountRackLabelEntry = {
+    ...validManual,
+    nowPrice: '',
+  };
+  assert.ok(validateDiscountRackEntry(invalidManualEmpty).nowPrice);
+  assert.equal(isDiscountRackEntryValid(invalidManualEmpty), false);
+
+  const invalidManualZeroWithout100Pct: DiscountRackLabelEntry = {
+    ...validManual,
+    nowPrice: '0',
+    discountPercent: '50',
+  };
+  assert.ok(validateDiscountRackEntry(invalidManualZeroWithout100Pct).nowPrice);
+});
+
+test('getDiscountRackTypography scales 2in x 3in portrait Discount Rack text cleanly', () => {
+  const compact = getDiscountRackTypography('Wireless Mouse', 'MVR 100.00', 'MVR 80.00');
+  assert.equal(compact.hasItemName, true);
+  assert.match(compact.itemNameClass, /9\.5pt/);
+  assert.match(compact.wasPriceClass, /11pt/);
+  assert.match(compact.nowPriceClass, /17\.5pt/);
+
+  const shortPrice = getDiscountRackTypography('', '100.00', '80.00');
+  assert.equal(shortPrice.hasItemName, false);
+  assert.match(shortPrice.nowPriceClass, /21pt/);
+
+  const mediumPriceItem = getDiscountRackTypography(
+    'Ultra Wide Curved Gaming Monitor 34 Inch Professional Edition',
+    'MVR 12,500.00',
+    'MVR 9,999.00'
+  );
+  assert.equal(mediumPriceItem.hasItemName, true);
+  assert.match(mediumPriceItem.itemNameClass, /7\.5pt/);
+  assert.match(mediumPriceItem.nowPriceClass, /14pt/);
+
+  const longPriceItem = getDiscountRackTypography(
+    'Ultra Wide Curved Gaming Monitor 34 Inch Professional Edition',
+    'MVR 124,500.00',
+    'MVR 119,999.00'
+  );
+  assert.match(longPriceItem.wasPriceClass, /8\.5pt/);
+  assert.match(longPriceItem.nowPriceClass, /11\.5pt/);
+});
+
+test('A4 pagination fits 9 2in x 3in Discount Rack labels per page and summarizes across all scopes', () => {
+  assert.equal(A4_SPEC.discountRack.widthIn, 2);
+  assert.equal(A4_SPEC.discountRack.heightIn, 3);
+  assert.equal(A4_SPEC.discountRack.perPage, 9);
+
+  const discounts10: DiscountRackLabelEntry[] = Array.from({ length: 10 }, (_, i) => ({
+    id: `discount-${i}`,
+    itemName: `Clearance Item ${i + 1}`,
+    productCode: `DC-${i + 1}`,
+    wasPrice: '100.00',
+    discountPercent: '20',
+    nowPrice: '80.00',
+    autoCalculate: true,
+  }));
+
+  const pages = buildA4Pages([], [], 'discountRack', [], discounts10);
+  assert.equal(pages.length, 2);
+  assert.equal(pages[0].type, 'discountRack');
+  assert.equal(pages[0].items.length, 9);
+  assert.equal(pages[1].type, 'discountRack');
+  assert.equal(pages[1].items.length, 1);
+
+  const summary = calculatePrintSummary([], [], 'all', [], discounts10);
+  assert.equal(summary.discountRackCount, 10);
+  assert.equal(summary.discountRackPagesCount, 2);
+  assert.equal(summary.totalLabels, 10);
+  assert.equal(summary.totalPages, 2);
+});
+
+test('parseBulkDiscountRackText, duplicate, keyboard nav, and templates support Discount Rack labels', () => {
+  const bulk = parseBulkDiscountRackText(
+    [
+      '100, 20%',
+      'Wireless Mouse, 150, 25',
+      'Bluetooth Speaker, BS-09, 400, 30%',
+      'Bad Pct, 100, 150%',
+      'Bad Price, -20, 10',
+    ].join('\n')
+  );
+  assert.equal(bulk.entries.length, 3);
+  assert.equal(bulk.errors.length, 2);
+  assert.equal(bulk.entries[0].wasPrice, '100.00');
+  assert.equal(bulk.entries[0].discountPercent, '20');
+  assert.equal(bulk.entries[0].nowPrice, '80.00');
+  assert.equal(bulk.entries[1].itemName, 'Wireless Mouse');
+  assert.equal(bulk.entries[1].nowPrice, '112.50');
+  assert.equal(bulk.entries[2].productCode, 'BS-09');
+  assert.equal(bulk.entries[2].nowPrice, '280.00');
+
+  const copy = createDuplicatedDiscountRack(bulk.entries[2]);
+  assert.notEqual(copy.id, bulk.entries[2].id);
+  assert.match(copy.id, /^discount-\d{13}-/);
+
+  // Auto mode skips nowPrice
+  assert.deepEqual(
+    getNextDiscountRackTarget(0, 2, 'discountPercent', 'ArrowRight', false),
+    { index: 1, field: 'itemName' }
+  );
+  assert.deepEqual(
+    getNextDiscountRackTarget(1, 2, 'itemName', 'ArrowUp', false),
+    { index: 0, field: 'discountPercent' }
+  );
+
+  // Manual mode visits nowPrice
+  assert.deepEqual(
+    getNextDiscountRackTarget(0, 2, 'discountPercent', 'ArrowRight', true),
+    { index: 0, field: 'nowPrice' }
+  );
+  assert.deepEqual(
+    getNextDiscountRackTarget(0, 2, 'wasPrice', 'ArrowDown', true),
+    { index: 0, field: 'nowPrice' }
+  );
+
+  const saved = saveTemplateToList([], 'Clearance Sale', {
+    offers: [],
+    racks: [],
+    newArrivals: [],
+    discountRacks: [bulk.entries[2]],
+    settings: {
+      showCurrencySymbol: true,
+      showCutGuides: true,
+      showReferenceOnOfferLabel: false,
+      discountRackSize: '3x2',
+    },
+  });
+  const cloned = cloneTemplateWorkspace(saved.saved);
+  assert.equal(cloned.discountRacks.length, 1);
+  assert.notEqual(cloned.discountRacks[0].id, bulk.entries[2].id);
+  assert.equal(cloned.discountRacks[0].nowPrice, '280.00');
+  assert.equal(cloned.discountRacks[0].autoCalculate, true);
+  assert.equal(cloned.settings.discountRackSize, '3x2');
+});
+
+test('Discount Rack supports switching between 2x3 (9/page) and 3x2 (10/page) layouts and typography', () => {
+  const spec2x3 = getDiscountRackA4Spec('2x3');
+  assert.equal(spec2x3.widthIn, 2);
+  assert.equal(spec2x3.heightIn, 3);
+  assert.equal(spec2x3.perPage, 9);
+
+  const spec3x2 = getDiscountRackA4Spec('3x2');
+  assert.equal(spec3x2.widthIn, 3);
+  assert.equal(spec3x2.heightIn, 2);
+  assert.equal(spec3x2.perPage, 10);
+
+  const typo3x2 = getDiscountRackTypography('Wireless Mouse', 'MVR 100.00', 'MVR 80.00', '3x2');
+  assert.match(typo3x2.itemNameClass, /10\.5pt/);
+  assert.match(typo3x2.wasPriceClass, /8\.2pt/);
+  assert.match(typo3x2.nowPriceClass, /20pt/);
+
+  const discounts11: DiscountRackLabelEntry[] = Array.from({ length: 11 }, (_, i) => ({
+    id: `discount-3x2-${i}`,
+    itemName: `Item ${i + 1}`,
+    productCode: '',
+    wasPrice: '100.00',
+    discountPercent: '20',
+    nowPrice: '80.00',
+    autoCalculate: true,
+  }));
+
+  const pages3x2 = buildA4Pages([], [], 'discountRack', [], discounts11, '3x2');
+  assert.equal(pages3x2.length, 2);
+  assert.equal(pages3x2[0].items.length, 10);
+  assert.equal(pages3x2[1].items.length, 1);
+
+  const summary3x2 = calculatePrintSummary([], [], 'discountRack', [], discounts11, '3x2');
+  assert.equal(summary3x2.discountRackPagesCount, 2);
+  assert.equal(summary3x2.totalPages, 2);
+});
+
+
 
 

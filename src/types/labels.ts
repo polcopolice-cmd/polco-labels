@@ -1,6 +1,8 @@
-export type LabelSection = 'offer' | 'rack' | 'newArrival';
+export type LabelSection = 'offer' | 'rack' | 'newArrival' | 'discountRack';
 
-export type PrintScope = 'all' | 'offer' | 'rack' | 'newArrival';
+export type PrintScope = 'all' | 'offer' | 'rack' | 'newArrival' | 'discountRack';
+
+export type DiscountRackSize = '2x3' | '3x2';
 
 export interface OfferLabelEntry {
   id: string;
@@ -25,10 +27,21 @@ export interface NewArrivalLabelEntry {
   price: string;
 }
 
+export interface DiscountRackLabelEntry {
+  id: string;
+  itemName: string;
+  productCode: string;
+  wasPrice: string;
+  discountPercent: string; // Optional 0-100
+  nowPrice: string;
+  autoCalculate: boolean;
+}
+
 export interface LabelSettings {
   showCurrencySymbol: boolean;
   showCutGuides: boolean;
   showReferenceOnOfferLabel: boolean;
+  discountRackSize?: DiscountRackSize;
 }
 
 export interface LabelTemplate {
@@ -39,6 +52,7 @@ export interface LabelTemplate {
   offers: OfferLabelEntry[];
   racks: RackLabelEntry[];
   newArrivals: NewArrivalLabelEntry[];
+  discountRacks?: DiscountRackLabelEntry[];
   settings: LabelSettings;
 }
 
@@ -56,19 +70,31 @@ export interface NewArrivalValidationErrors {
   price?: string;
 }
 
+export interface DiscountRackValidationErrors {
+  wasPrice?: string;
+  discountPercent?: string;
+  nowPrice?: string;
+}
+
 export interface A4Page {
   pageNumber: number;
-  type: 'offer' | 'rack' | 'newArrival';
-  items: OfferLabelEntry[] | RackLabelEntry[] | NewArrivalLabelEntry[];
+  type: 'offer' | 'rack' | 'newArrival' | 'discountRack';
+  items:
+    | OfferLabelEntry[]
+    | RackLabelEntry[]
+    | NewArrivalLabelEntry[]
+    | DiscountRackLabelEntry[];
 }
 
 export interface PrintSummary {
   offerCount: number;
   rackCount: number;
   newArrivalCount: number;
+  discountRackCount: number;
   totalLabels: number;
   offerPagesCount: number;
   rackPagesCount: number;
   newArrivalPagesCount: number;
+  discountRackPagesCount: number;
   totalPages: number;
 }

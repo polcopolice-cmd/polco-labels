@@ -1,4 +1,5 @@
 import type {
+  DiscountRackLabelEntry,
   LabelSettings,
   LabelTemplate,
   NewArrivalLabelEntry,
@@ -62,6 +63,25 @@ function cloneNewArrival(
   };
 }
 
+function cloneDiscountRack(
+  entry: DiscountRackLabelEntry,
+  idx: number,
+  freshId: boolean
+): DiscountRackLabelEntry {
+  return {
+    id: freshId
+      ? `discount-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`
+      : entry.id,
+    itemName: String(entry.itemName ?? ''),
+    productCode: String(entry.productCode ?? ''),
+    wasPrice: String(entry.wasPrice ?? ''),
+    discountPercent: String(entry.discountPercent ?? ''),
+    nowPrice: String(entry.nowPrice ?? ''),
+    autoCalculate:
+      typeof entry.autoCalculate === 'boolean' ? entry.autoCalculate : true,
+  };
+}
+
 export function loadSavedTemplates(storage?: StorageLike | null): LabelTemplate[] {
   const store = storage === undefined ? getBrowserStorage() : storage;
   if (!store) return [];
@@ -92,9 +112,14 @@ export function loadSavedTemplates(storage?: StorageLike | null): LabelTemplate[
         newArrivals: Array.isArray(item.newArrivals)
           ? item.newArrivals.map((a, i) => cloneNewArrival(a, i, false))
           : [],
+        discountRacks: Array.isArray(item.discountRacks)
+          ? item.discountRacks.map((d, i) => cloneDiscountRack(d, i, false))
+          : [],
         settings: {
           ...DEFAULT_SETTINGS,
           ...(item.settings ?? {}),
+          discountRackSize:
+            item.settings?.discountRackSize === '3x2' ? '3x2' : '2x3',
         },
       }));
   } catch {
@@ -122,6 +147,7 @@ export function saveTemplateToList(
     offers: readonly OfferLabelEntry[];
     racks: readonly RackLabelEntry[];
     newArrivals?: readonly NewArrivalLabelEntry[];
+    discountRacks?: readonly DiscountRackLabelEntry[];
     settings: LabelSettings;
   }
 ): { templates: LabelTemplate[]; saved: LabelTemplate; replaced: boolean } {
@@ -140,6 +166,9 @@ export function saveTemplateToList(
   const clonedNewArrivals = (payload.newArrivals ?? []).map((a, i) =>
     cloneNewArrival(a, i, false)
   );
+  const clonedDiscountRacks = (payload.discountRacks ?? []).map((d, i) =>
+    cloneDiscountRack(d, i, false)
+  );
   const clonedSettings: LabelSettings = { ...payload.settings };
 
   if (matchIndex !== -1) {
@@ -151,6 +180,7 @@ export function saveTemplateToList(
       offers: clonedOffers,
       racks: clonedRacks,
       newArrivals: clonedNewArrivals,
+      discountRacks: clonedDiscountRacks,
       settings: clonedSettings,
     };
     const rest = existing.filter((_, idx) => idx !== matchIndex);
@@ -169,6 +199,7 @@ export function saveTemplateToList(
     offers: clonedOffers,
     racks: clonedRacks,
     newArrivals: clonedNewArrivals,
+    discountRacks: clonedDiscountRacks,
     settings: clonedSettings,
   };
 
@@ -183,6 +214,7 @@ export function cloneTemplateWorkspace(template: LabelTemplate): {
   offers: OfferLabelEntry[];
   racks: RackLabelEntry[];
   newArrivals: NewArrivalLabelEntry[];
+  discountRacks: DiscountRackLabelEntry[];
   settings: LabelSettings;
 } {
   return {
@@ -191,7 +223,15 @@ export function cloneTemplateWorkspace(template: LabelTemplate): {
     newArrivals: (template.newArrivals ?? []).map((a, i) =>
       cloneNewArrival(a, i, true)
     ),
-    settings: { ...template.settings },
+    discountRacks: (template.discountRacks ?? []).map((d, i) =>
+      cloneDiscountRack(d, i, true)
+    ),
+    settings: {
+      ...DEFAULT_SETTINGS,
+      ...template.settings,
+      discountRackSize:
+        template.settings?.discountRackSize === '3x2' ? '3x2' : '2x3',
+    },
   };
 }
 

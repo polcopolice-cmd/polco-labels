@@ -1,4 +1,5 @@
 import type {
+  DiscountRackSize,
   OfferLabelEntry,
   OfferValidationErrors,
   RackLabelEntry,
@@ -224,3 +225,222 @@ export function getNewArrivalTypography(
     priceClass,
   };
 }
+
+/**
+ * Parses a discount percentage string (0–100 inclusive). Returns null if invalid or out of range.
+ */
+export function parseDiscountPercent(raw: string): number | null {
+  const trimmed = raw.replace(/%/g, '').trim();
+  if (!trimmed) return null;
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num < 0 || num > 100) {
+    return null;
+  }
+  return num;
+}
+
+/**
+ * Parses a finite non-negative price (>= 0).
+ */
+export function parseNonNegativePriceValue(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const num = Number(trimmed);
+  if (!Number.isFinite(num) || num < 0) return null;
+  return num;
+}
+
+/**
+ * Formats a discount percentage cleanly (e.g. "20" -> "20% OFF", "12.5" -> "12.5% OFF").
+ */
+export function formatDiscountPercentBadge(raw: string): string | null {
+  const pct = parseDiscountPercent(raw);
+  if (pct === null || pct <= 0) return null;
+  const clean = Number.isInteger(pct) ? pct.toString() : pct.toFixed(1).replace(/\.0$/, '');
+  return `${clean}% OFF`;
+}
+
+/**
+ * Resolves the percentage badge to show on a Discount Rack label.
+ * Uses explicit Discount % when provided (> 0), or derives it from WAS & NOW in manual mode.
+ */
+export function resolveDiscountPercentBadge(
+  discountPercentRaw: string,
+  wasPriceRaw: string,
+  nowPriceRaw: string
+): string | null {
+  const explicitBadge = formatDiscountPercentBadge(discountPercentRaw);
+  if (explicitBadge) return explicitBadge;
+
+  const wasNum = parsePriceValue(wasPriceRaw);
+  const nowNum = parseNonNegativePriceValue(nowPriceRaw);
+  if (wasNum !== null && nowNum !== null && wasNum > nowNum) {
+    const impliedPct = ((wasNum - nowNum) / wasNum) * 100;
+    const rounded = Math.round(impliedPct * 10) / 10;
+    if (rounded > 0 && rounded <= 100) {
+      const clean = Number.isInteger(rounded)
+        ? rounded.toString()
+        : rounded.toFixed(1).replace(/\.0$/, '');
+      return `${clean}% OFF`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Calculates Final Price = Original Price - (Original Price * Discount Percentage / 100)
+ * rounded cleanly to 2 decimal places. Returns null if inputs are invalid.
+ */
+export function calculateDiscountedPrice(
+  wasPriceRaw: string,
+  discountPercentRaw: string
+): string | null {
+  const wasNum = parsePriceValue(wasPriceRaw);
+  if (wasNum === null) return null;
+
+  const trimmedPct = discountPercentRaw.trim();
+  const pct = trimmedPct === '' ? 0 : parseDiscountPercent(trimmedPct);
+  if (pct === null) return null;
+
+  const rawFinal = wasNum - (wasNum * pct) / 100;
+  const rounded = Math.max(0, Math.round(rawFinal * 100) / 100);
+  return rounded.toFixed(2);
+}
+
+/**
+ * Validates a single Discount Rack Label entry.
+ * Item Name, Product Code, and Discount Percentage (%) are optional.
+ * Original Price (WAS) is required (> 0).
+ * Discount Percentage, when entered, must be 0–100.
+ * Final Price (NOW) must be valid non-negative (> 0 unless 100% discount).
+ */
+export function validateDiscountRackEntry(entry: {
+  wasPrice: string;
+  discountPercent: string;
+  nowPrice: string;
+  autoCalculate: boolean;
+}): { wasPrice?: string; discountPercent?: string; nowPrice?: string } {
+  const errors: {
+    wasPrice?: string;
+    discountPercent?: string;
+    nowPrice?: string;
+  } = {};
+
+  if (!entry.wasPrice.trim()) {
+    errors.wasPrice = 'Original price is required';
+  } else if (parsePriceValue(entry.wasPrice) === null) {
+    errors.wasPrice = 'Enter a valid price greater than 0';
+  }
+
+  const trimmedPct = entry.discountPercent.trim();
+  if (trimmedPct) {
+    const pct = parseDiscountPercent(trimmedPct);
+    if (pct === null) {
+      errors.discountPercent = 'Discount must be between 0% and 100%';
+    }
+  }
+
+  if (entry.autoCalculate) {
+    const computed = calculateDiscountedPrice(entry.wasPrice, entry.discountPercent);
+    if (computed === null && !errors.wasPrice && !errors.discountPercent) {
+      errors.nowPrice = 'Final price could not be calculated';
+    }
+  } else {
+    if (!entry.nowPrice.trim()) {
+      errors.nowPrice = 'Final price is required';
+    } else {
+      const nowNum = parseNonNegativePriceValue(entry.nowPrice);
+      if (nowNum === null) {
+        errors.nowPrice = 'Enter a valid non-negative price';
+      } else if (nowNum === 0 && parseDiscountPercent(trimmedPct) !== 100) {
+        errors.nowPrice = 'Enter a valid price greater than 0';
+      }
+    }
+  }
+
+  return errors;
+}
+
+export function isDiscountRackEntryValid(entry: {
+  wasPrice: string;
+  discountPercent: string;
+  nowPrice: string;
+  autoCalculate: boolean;
+}): boolean {
+  return Object.keys(validateDiscountRackEntry(entry)).length === 0;
+}
+
+export interface DiscountRackTypography {
+  hasItemName: boolean;
+  itemNameClass: string;
+  wasPriceClass: string;
+  nowPriceClass: string;
+}
+
+/**
+ * Computes responsive high-visibility typography classes for a Discount Rack label ('2x3' portrait or '3x2' landscape).
+ */
+export function getDiscountRackTypography(
+  itemName: string,
+  formattedWas: string,
+  formattedNow: string,
+  size: DiscountRackSize = '2x3'
+): DiscountRackTypography {
+  const trimmedName = itemName.trim();
+  const hasItemName = trimmedName.length > 0;
+  const nameLen = trimmedName.length;
+  const wasLen = formattedWas.length;
+  const nowLen = formattedNow.length;
+
+  if (size === '3x2') {
+    let itemNameClass = '';
+    if (hasItemName) {
+      if (nameLen <= 24) itemNameClass = 'text-[10.5pt] leading-[1.14]';
+      else if (nameLen <= 40) itemNameClass = 'text-[9.2pt] leading-[1.12]';
+      else itemNameClass = 'text-[8pt] leading-[1.08]';
+    }
+
+    let wasPriceClass = 'text-[10pt] leading-none';
+    if (wasLen >= 13) wasPriceClass = 'text-[7.2pt] leading-none';
+    else if (wasLen >= 10) wasPriceClass = 'text-[8.2pt] leading-none';
+    else if (wasLen >= 8) wasPriceClass = 'text-[9pt] leading-none';
+
+    let nowPriceClass = 'text-[23pt] leading-none';
+    if (nowLen <= 6) nowPriceClass = 'text-[25pt] leading-none';
+    else if (nowLen <= 9) nowPriceClass = 'text-[20pt] leading-none';
+    else if (nowLen <= 12) nowPriceClass = 'text-[16.5pt] leading-none';
+    else nowPriceClass = 'text-[13.5pt] leading-tight';
+
+    return {
+      hasItemName,
+      itemNameClass,
+      wasPriceClass,
+      nowPriceClass,
+    };
+  }
+
+  let itemNameClass = '';
+  if (hasItemName) {
+    if (nameLen <= 18) itemNameClass = 'text-[9.5pt] leading-[1.14]';
+    else if (nameLen <= 30) itemNameClass = 'text-[8.5pt] leading-[1.12]';
+    else itemNameClass = 'text-[7.5pt] leading-[1.08]';
+  }
+
+  let wasPriceClass = 'text-[11pt] leading-none';
+  if (wasLen > 13) wasPriceClass = 'text-[8.5pt] leading-none';
+  else if (wasLen > 10) wasPriceClass = 'text-[9.5pt] leading-none';
+
+  let nowPriceClass = 'text-[21pt] leading-none';
+  if (nowLen <= 7) nowPriceClass = 'text-[21pt] leading-none';
+  else if (nowLen <= 10) nowPriceClass = 'text-[17.5pt] leading-none';
+  else if (nowLen <= 13) nowPriceClass = 'text-[14pt] leading-tight';
+  else nowPriceClass = 'text-[11.5pt] leading-tight';
+
+  return {
+    hasItemName,
+    itemNameClass,
+    wasPriceClass,
+    nowPriceClass,
+  };
+}
+

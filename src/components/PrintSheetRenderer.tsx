@@ -1,12 +1,14 @@
 import React from 'react';
 import type {
+  DiscountRackLabelEntry,
   LabelSettings,
   NewArrivalLabelEntry,
   OfferLabelEntry,
   PrintScope,
   RackLabelEntry,
 } from '../types/labels';
-import { A4_SPEC, buildA4Pages } from '../utils/pagination';
+import { A4_SPEC, buildA4Pages, getDiscountRackA4Spec } from '../utils/pagination';
+import { DiscountRackLabelCard } from './DiscountRackLabelCard';
 import { NewArrivalLabelCard } from './NewArrivalLabelCard';
 import { OfferLabelCard } from './OfferLabelCard';
 import { RackLabelCard } from './RackLabelCard';
@@ -15,6 +17,7 @@ interface PrintSheetRendererProps {
   offers: OfferLabelEntry[];
   racks: RackLabelEntry[];
   newArrivals: NewArrivalLabelEntry[];
+  discountRacks: DiscountRackLabelEntry[];
   scope: PrintScope;
   settings: LabelSettings;
 }
@@ -23,10 +26,20 @@ export const PrintSheetRenderer: React.FC<PrintSheetRendererProps> = ({
   offers,
   racks,
   newArrivals,
+  discountRacks,
   scope,
   settings,
 }) => {
-  const pages = buildA4Pages(offers, racks, scope, newArrivals);
+  const discountSize = settings.discountRackSize === '3x2' ? '3x2' : '2x3';
+  const discountSpec = getDiscountRackA4Spec(discountSize);
+  const pages = buildA4Pages(
+    offers,
+    racks,
+    scope,
+    newArrivals,
+    discountRacks,
+    discountSize
+  );
 
   return (
     <div className="print-only-root hidden" aria-hidden="true">
@@ -73,7 +86,7 @@ export const PrintSheetRenderer: React.FC<PrintSheetRendererProps> = ({
                 />
               ))}
             </div>
-          ) : (
+          ) : page.type === 'newArrival' ? (
             <div
               style={{
                 display: 'grid',
@@ -88,6 +101,27 @@ export const PrintSheetRenderer: React.FC<PrintSheetRendererProps> = ({
                   key={entry.id}
                   entry={entry}
                   showCurrencySymbol={settings.showCurrencySymbol}
+                  showCutGuide={settings.showCutGuides}
+                  forPrint
+                />
+              ))}
+            </div>
+          ) : (
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${discountSpec.columns}, ${discountSpec.widthIn}in)`,
+                gap: `${discountSpec.gapMm}mm`,
+                justifyContent: 'start',
+                alignContent: 'start',
+              }}
+            >
+              {(page.items as DiscountRackLabelEntry[]).map((entry) => (
+                <DiscountRackLabelCard
+                  key={entry.id}
+                  entry={entry}
+                  showCurrencySymbol={settings.showCurrencySymbol}
+                  size={discountSize}
                   showCutGuide={settings.showCutGuides}
                   forPrint
                 />

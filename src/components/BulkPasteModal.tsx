@@ -2,12 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ClipboardPaste, Plus, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type {
+  DiscountRackLabelEntry,
   LabelSection,
   NewArrivalLabelEntry,
   OfferLabelEntry,
   RackLabelEntry,
 } from '../types/labels';
 import {
+  parseBulkDiscountRackText,
   parseBulkNewArrivalText,
   parseBulkOfferText,
   parseBulkRackText,
@@ -19,6 +21,7 @@ interface BulkPasteModalProps {
   onAddOffers: (entries: OfferLabelEntry[]) => void;
   onAddRacks: (entries: RackLabelEntry[]) => void;
   onAddNewArrivals: (entries: NewArrivalLabelEntry[]) => void;
+  onAddDiscountRacks: (entries: DiscountRackLabelEntry[]) => void;
   onClose: () => void;
 }
 
@@ -28,6 +31,7 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
   onAddOffers,
   onAddRacks,
   onAddNewArrivals,
+  onAddDiscountRacks,
   onClose,
 }) => {
   const [rawText, setRawText] = useState('');
@@ -59,18 +63,30 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
     [mode, rawText]
   );
 
+  const discountParse = useMemo(
+    () =>
+      mode === 'discountRack'
+        ? parseBulkDiscountRackText(rawText)
+        : { entries: [], errors: [] },
+    [mode, rawText]
+  );
+
   const validCount =
     mode === 'offer'
       ? offerParse.entries.length
       : mode === 'rack'
         ? rackParse.entries.length
-        : arrivalParse.entries.length;
+        : mode === 'newArrival'
+          ? arrivalParse.entries.length
+          : discountParse.entries.length;
   const errors =
     mode === 'offer'
       ? offerParse.errors
       : mode === 'rack'
         ? rackParse.errors
-        : arrivalParse.errors;
+        : mode === 'newArrival'
+          ? arrivalParse.errors
+          : discountParse.errors;
 
   const handleApply = () => {
     if (validCount === 0) return;
@@ -78,8 +94,10 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
       onAddOffers(offerParse.entries);
     } else if (mode === 'rack') {
       onAddRacks(rackParse.entries);
-    } else {
+    } else if (mode === 'newArrival') {
       onAddNewArrivals(arrivalParse.entries);
+    } else {
+      onAddDiscountRacks(discountParse.entries);
     }
     setRawText('');
     onClose();
@@ -116,12 +134,16 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
                       ? 'Paste Multiple Offer Labels'
                       : mode === 'rack'
                         ? 'Paste Multiple Rack Labels'
-                        : 'Paste Multiple New Arrival Labels'}
+                        : mode === 'newArrival'
+                          ? 'Paste Multiple New Arrival Labels'
+                          : 'Paste Multiple Discount Rack Labels'}
                   </h2>
                   <p className="mt-0.5 text-sm text-[var(--text-secondary)] leading-relaxed">
                     {mode === 'offer'
                       ? 'Paste one product per line from Excel or text: WAS, NOW (optional Expiry) — or Item Name, Product Code, WAS, NOW, Expiry.'
-                      : 'Paste one item per line from Excel or text: Price — or Item Name, Price — or Item Name, Product Code, Price.'}
+                      : mode === 'discountRack'
+                        ? 'Paste one item per line: Original Price, Discount % — or Item Name, Original Price, Discount % — or Item Name, Product Code, Original Price, Discount %.'
+                        : 'Paste one item per line from Excel or text: Price — or Item Name, Price — or Item Name, Product Code, Price.'}
                   </p>
                 </div>
               </div>
@@ -150,7 +172,9 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
                 placeholder={
                   mode === 'offer'
                     ? 'WAS Price, NOW Price\nWAS Price, NOW Price, DD/MM/YYYY\nItem Name, Product Code, WAS Price, NOW Price, DD/MM/YYYY'
-                    : 'Price\nItem Name, Price\nItem Name, Product Code, Price'
+                    : mode === 'discountRack'
+                      ? '100.00, 20\nWireless Mouse, 100.00, 20\nWireless Mouse, WM-01, 100.00, 20'
+                      : 'Price\nItem Name, Price\nItem Name, Product Code, Price'
                 }
                 className="w-full rounded-xl liquid-glass-input p-3.5 text-base sm:text-sm font-code"
               />
@@ -198,7 +222,9 @@ export const BulkPasteModal: React.FC<BulkPasteModalProps> = ({
                   ? 'Offer'
                   : mode === 'rack'
                     ? 'Rack'
-                    : 'New Arrival'}{' '}
+                    : mode === 'newArrival'
+                      ? 'New Arrival'
+                      : 'Discount Rack'}{' '}
                 {validCount === 1 ? 'Label' : 'Labels'}
               </button>
             </div>

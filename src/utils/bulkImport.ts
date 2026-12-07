@@ -288,3 +288,95 @@ export function createDuplicatedNewArrival(
   };
 }
 
+export interface BulkDiscountRackParseResult {
+  entries: import('../types/labels').DiscountRackLabelEntry[];
+  errors: { lineNumber: number; raw: string; reason: string }[];
+}
+
+/**
+ * Parses pasted lines into DiscountRackLabelEntry items with auto-calculation.
+ * Supported column layouts per line (comma, tab, or pipe separated):
+ * - 2 columns: Original Price, Discount %
+ * - 3 columns: Item Name, Original Price, Discount %
+ * - 4 columns: Item Name, Product Code, Original Price, Discount %
+ */
+export function parseBulkDiscountRackText(text: string): BulkDiscountRackParseResult {
+  const lines = text.split(/\r?\n/);
+  const entries: import('../types/labels').DiscountRackLabelEntry[] = [];
+  const errors: { lineNumber: number; raw: string; reason: string }[] = [];
+
+  lines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) return;
+
+    const cols = splitLineColumns(trimmed);
+    let itemName = '';
+    let productCode = '';
+    let wasRaw = '';
+    let discountRaw = '';
+
+    if (cols.length === 2) {
+      [wasRaw, discountRaw] = cols;
+    } else if (cols.length === 3) {
+      [itemName, wasRaw, discountRaw] = cols;
+    } else if (cols.length >= 4) {
+      [itemName, productCode, wasRaw, discountRaw] = cols;
+    } else {
+      errors.push({
+        lineNumber: idx + 1,
+        raw: trimmed,
+        reason:
+          'Expected 2 to 4 columns (Original Price, Discount % — or Item, [Code], Original Price, Discount %)',
+      });
+      return;
+    }
+
+    const wasNum = parsePriceValue(wasRaw);
+    if (wasNum === null) {
+      errors.push({
+        lineNumber: idx + 1,
+        raw: trimmed,
+        reason: `Invalid original price "${wasRaw}"`,
+      });
+      return;
+    }
+
+    const cleanPctStr = discountRaw.replace(/%$/, '').trim();
+    const pctNum = cleanPctStr === '' ? 0 : Number(cleanPctStr);
+    if (!Number.isFinite(pctNum) || pctNum < 0 || pctNum > 100) {
+      errors.push({
+        lineNumber: idx + 1,
+        raw: trimmed,
+        reason: `Invalid discount percentage "${discountRaw}" (must be 0–100)`,
+      });
+      return;
+    }
+
+    const roundedFinal = Math.max(
+      0,
+      Math.round((wasNum - (wasNum * pctNum) / 100) * 100) / 100
+    );
+
+    entries.push({
+      id: makeId('discount', idx),
+      itemName,
+      productCode,
+      wasPrice: wasNum.toFixed(2),
+      discountPercent: cleanPctStr,
+      nowPrice: roundedFinal.toFixed(2),
+      autoCalculate: true,
+    });
+  });
+
+  return { entries, errors };
+}
+
+export function createDuplicatedDiscountRack(
+  source: import('../types/labels').DiscountRackLabelEntry
+): import('../types/labels').DiscountRackLabelEntry {
+  return {
+    ...source,
+    id: makeId('discount', Math.floor(Math.random() * 1000)),
+  };
+}
+

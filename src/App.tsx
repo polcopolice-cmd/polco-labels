@@ -1,8 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   AlertCircle,
   Eye,
   Layers,
+  Percent,
   Printer,
   Sparkles,
   Tag,
@@ -12,6 +14,7 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AmbientGradientBackdrop } from './components/AmbientGradientBackdrop';
 import { BulkPasteModal } from './components/BulkPasteModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
+import { DiscountRackEntryManager } from './components/DiscountRackEntryManager';
 import { NewArrivalEntryManager } from './components/NewArrivalEntryManager';
 import { OfferEntryManager } from './components/OfferEntryManager';
 import { PrintPreviewModal } from './components/PrintPreviewModal';
@@ -20,6 +23,8 @@ import { RackEntryManager } from './components/RackEntryManager';
 import { TemplatesMenu } from './components/TemplatesMenu';
 import { ThemeToggle } from './components/ThemeToggle';
 import type {
+  DiscountRackLabelEntry,
+  DiscountRackSize,
   LabelSection,
   LabelSettings,
   LabelTemplate,
@@ -29,18 +34,24 @@ import type {
   RackLabelEntry,
 } from './types/labels';
 import {
+  createDuplicatedDiscountRack,
   createDuplicatedNewArrival,
   createDuplicatedOffer,
   createDuplicatedRack,
 } from './utils/bulkImport';
 import {
+  isDiscountRackEntryValid,
   isNewArrivalEntryValid,
   isOfferEntryValid,
   isRackEntryValid,
 } from './utils/formatting';
-import { calculatePrintSummary } from './utils/pagination';
+import {
+  calculatePrintSummary,
+  getDiscountRackA4Spec,
+} from './utils/pagination';
 import {
   clearWorkspaceStorage,
+  createEmptyDiscountRackEntry,
   createEmptyNewArrivalEntry,
   createEmptyOfferEntry,
   createEmptyRackEntry,
@@ -74,6 +85,9 @@ export default function App() {
   const [newArrivals, setNewArrivals] = useState<NewArrivalLabelEntry[]>(
     initialState.newArrivals
   );
+  const [discountRacks, setDiscountRacks] = useState<DiscountRackLabelEntry[]>(
+    initialState.discountRacks
+  );
   const [settings, setSettings] = useState<LabelSettings>(initialState.settings);
   const [templates, setTemplates] = useState<LabelTemplate[]>(initialTemplates);
 
@@ -94,33 +108,60 @@ export default function App() {
       offers,
       racks,
       newArrivals,
+      discountRacks,
       settings,
       initialized: true,
     });
-  }, [offers, racks, newArrivals, settings]);
+  }, [offers, racks, newArrivals, discountRacks, settings]);
 
   useEffect(() => {
     persistSavedTemplates(templates);
   }, [templates]);
 
+  const discountRackSize: DiscountRackSize =
+    settings.discountRackSize === '3x2' ? '3x2' : '2x3';
+  const discountRackSpec = getDiscountRackA4Spec(discountRackSize);
+
   const allSummary = useMemo(
-    () => calculatePrintSummary(offers, racks, 'all', newArrivals),
-    [offers, racks, newArrivals]
+    () =>
+      calculatePrintSummary(
+        offers,
+        racks,
+        'all',
+        newArrivals,
+        discountRacks,
+        discountRackSize
+      ),
+    [offers, racks, newArrivals, discountRacks, discountRackSize]
   );
 
   const offerSummary = useMemo(
-    () => calculatePrintSummary(offers, racks, 'offer', newArrivals),
-    [offers, racks, newArrivals]
+    () => calculatePrintSummary(offers, racks, 'offer', newArrivals, discountRacks),
+    [offers, racks, newArrivals, discountRacks]
   );
 
   const rackSummary = useMemo(
-    () => calculatePrintSummary(offers, racks, 'rack', newArrivals),
-    [offers, racks, newArrivals]
+    () => calculatePrintSummary(offers, racks, 'rack', newArrivals, discountRacks),
+    [offers, racks, newArrivals, discountRacks]
   );
 
   const newArrivalSummary = useMemo(
-    () => calculatePrintSummary(offers, racks, 'newArrival', newArrivals),
-    [offers, racks, newArrivals]
+    () =>
+      calculatePrintSummary(offers, racks, 'newArrival', newArrivals, discountRacks),
+    [offers, racks, newArrivals, discountRacks]
+  );
+
+  const discountRackSummary = useMemo(
+    () =>
+      calculatePrintSummary(
+        offers,
+        racks,
+        'discountRack',
+        newArrivals,
+        discountRacks,
+        discountRackSize
+      ),
+    [offers, racks, newArrivals, discountRacks, discountRackSize]
   );
 
   const hasInvalidOffers = useMemo(
@@ -138,13 +179,22 @@ export default function App() {
     [newArrivals]
   );
 
+  const hasInvalidDiscountRacks = useMemo(
+    () => discountRacks.some((d) => !isDiscountRackEntryValid(d)),
+    [discountRacks]
+  );
+
   const nonEmptyTypesCount =
     (offers.length > 0 ? 1 : 0) +
     (racks.length > 0 ? 1 : 0) +
-    (newArrivals.length > 0 ? 1 : 0);
+    (newArrivals.length > 0 ? 1 : 0) +
+    (discountRacks.length > 0 ? 1 : 0);
 
   const hasAnyEntries =
-    offers.length > 0 || racks.length > 0 || newArrivals.length > 0;
+    offers.length > 0 ||
+    racks.length > 0 ||
+    newArrivals.length > 0 ||
+    discountRacks.length > 0;
 
   const handleAddOffer = (): string => {
     const entry = createEmptyOfferEntry();
@@ -269,16 +319,76 @@ export default function App() {
     setPrintAlertMessage(null);
   };
 
+  const handleAddDiscountRack = (): string => {
+    const entry = createEmptyDiscountRackEntry();
+    setDiscountRacks((prev) => [...prev, entry]);
+    setPrintAlertMessage(null);
+    return entry.id;
+  };
+
+  const handleDuplicateDiscountRack = (id: string): string | null => {
+    const index = discountRacks.findIndex((item) => item.id === id);
+    if (index === -1) return null;
+    const copy = createDuplicatedDiscountRack(discountRacks[index]);
+    setDiscountRacks((prev) => {
+      const idx = prev.findIndex((item) => item.id === id);
+      if (idx === -1) return [...prev, copy];
+      const next = [...prev];
+      next.splice(idx + 1, 0, copy);
+      return next;
+    });
+    setPrintAlertMessage(null);
+    return copy.id;
+  };
+
+  const handleBulkAddDiscountRacks = (newEntries: DiscountRackLabelEntry[]) => {
+    if (newEntries.length === 0) return;
+    setDiscountRacks((prev) => [...prev, ...newEntries]);
+    setPrintAlertMessage(null);
+  };
+
+  const handleUpdateDiscountRack = (
+    id: string,
+    patch: Partial<DiscountRackLabelEntry>
+  ) => {
+    setDiscountRacks((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, ...patch } : item))
+    );
+    setPrintAlertMessage(null);
+  };
+
+  const handleRemoveDiscountRack = (id: string) => {
+    setDiscountRacks((prev) => prev.filter((item) => item.id !== id));
+    setPrintAlertMessage(null);
+  };
+
+  const handleChangeDiscountRackSize = (nextSize: DiscountRackSize) => {
+    setSettings((prev) => ({
+      ...prev,
+      discountRackSize: nextSize,
+    }));
+  };
+
   const validateForScope = (scope: PrintScope): boolean => {
     const includesOffers = scope === 'all' || scope === 'offer';
     const includesRacks = scope === 'all' || scope === 'rack';
     const includesNewArrivals = scope === 'all' || scope === 'newArrival';
+    const includesDiscountRacks = scope === 'all' || scope === 'discountRack';
 
     const targetOfferCount = includesOffers ? offers.length : 0;
     const targetRackCount = includesRacks ? racks.length : 0;
     const targetNewArrivalCount = includesNewArrivals ? newArrivals.length : 0;
+    const targetDiscountRackCount = includesDiscountRacks
+      ? discountRacks.length
+      : 0;
 
-    if (targetOfferCount + targetRackCount + targetNewArrivalCount === 0) {
+    if (
+      targetOfferCount +
+        targetRackCount +
+        targetNewArrivalCount +
+        targetDiscountRackCount ===
+      0
+    ) {
       setPrintAlertMessage(
         scope === 'offer'
           ? 'Add at least one Offer Price Label before printing.'
@@ -286,7 +396,9 @@ export default function App() {
             ? 'Add at least one Rack Price Label before printing.'
             : scope === 'newArrival'
               ? 'Add at least one New Arrival Label before printing.'
-              : 'Add at least one label before printing.'
+              : scope === 'discountRack'
+                ? 'Add at least one Discount Rack Label before printing.'
+                : 'Add at least one label before printing.'
       );
       return false;
     }
@@ -294,11 +406,15 @@ export default function App() {
     const offerError = includesOffers && hasInvalidOffers;
     const rackError = includesRacks && hasInvalidRacks;
     const newArrivalError = includesNewArrivals && hasInvalidNewArrivals;
+    const discountRackError = includesDiscountRacks && hasInvalidDiscountRacks;
 
-    if (offerError || rackError || newArrivalError) {
+    if (offerError || rackError || newArrivalError || discountRackError) {
       setShowAllErrors(true);
       const errorTypeCount =
-        (offerError ? 1 : 0) + (rackError ? 1 : 0) + (newArrivalError ? 1 : 0);
+        (offerError ? 1 : 0) +
+        (rackError ? 1 : 0) +
+        (newArrivalError ? 1 : 0) +
+        (discountRackError ? 1 : 0);
 
       if (errorTypeCount === 1 && offerError) {
         setActiveSection('offer');
@@ -315,6 +431,11 @@ export default function App() {
         setPrintAlertMessage(
           'Complete all required New Arrival Price fields before printing.'
         );
+      } else if (errorTypeCount === 1 && discountRackError) {
+        setActiveSection('discountRack');
+        setPrintAlertMessage(
+          'Complete all required Discount Rack Price and valid Percentage (0–100%) fields before printing.'
+        );
       } else {
         setPrintAlertMessage(
           'Complete all highlighted required price fields before printing.'
@@ -329,10 +450,16 @@ export default function App() {
 
   const triggerPrint = (scope: PrintScope) => {
     if (!validateForScope(scope)) return;
-    setPrintScope(scope);
-    setTimeout(() => {
+    flushSync(() => {
+      setPrintScope(scope);
+    });
+    try {
       window.print();
-    }, 60);
+    } catch {
+      setPrintAlertMessage(
+        'Your browser or a browser security extension blocked the print dialog in this preview. Allowlist this site in your extension, open the app directly, or press Ctrl+P / Cmd+P to print.'
+      );
+    }
   };
 
   const openPrintPreview = (scope: PrintScope) => {
@@ -344,6 +471,7 @@ export default function App() {
     setOffers([]);
     setRacks([]);
     setNewArrivals([]);
+    setDiscountRacks([]);
     setShowAllErrors(false);
     setPrintAlertMessage(null);
     clearWorkspaceStorage();
@@ -355,6 +483,7 @@ export default function App() {
       offers,
       racks,
       newArrivals,
+      discountRacks,
       settings,
     });
     setTemplates(result.templates);
@@ -366,15 +495,38 @@ export default function App() {
     setOffers(cloned.offers);
     setRacks(cloned.racks);
     setNewArrivals(cloned.newArrivals);
+    setDiscountRacks(cloned.discountRacks);
     setSettings(cloned.settings);
     setShowAllErrors(false);
     setPrintAlertMessage(null);
-    if (cloned.offers.length > 0 && cloned.racks.length === 0 && cloned.newArrivals.length === 0) {
+    if (
+      cloned.offers.length > 0 &&
+      cloned.racks.length === 0 &&
+      cloned.newArrivals.length === 0 &&
+      cloned.discountRacks.length === 0
+    ) {
       setActiveSection('offer');
-    } else if (cloned.racks.length > 0 && cloned.offers.length === 0 && cloned.newArrivals.length === 0) {
+    } else if (
+      cloned.racks.length > 0 &&
+      cloned.offers.length === 0 &&
+      cloned.newArrivals.length === 0 &&
+      cloned.discountRacks.length === 0
+    ) {
       setActiveSection('rack');
-    } else if (cloned.newArrivals.length > 0 && cloned.offers.length === 0 && cloned.racks.length === 0) {
+    } else if (
+      cloned.newArrivals.length > 0 &&
+      cloned.offers.length === 0 &&
+      cloned.racks.length === 0 &&
+      cloned.discountRacks.length === 0
+    ) {
       setActiveSection('newArrival');
+    } else if (
+      cloned.discountRacks.length > 0 &&
+      cloned.offers.length === 0 &&
+      cloned.racks.length === 0 &&
+      cloned.newArrivals.length === 0
+    ) {
+      setActiveSection('discountRack');
     }
   };
 
@@ -384,10 +536,14 @@ export default function App() {
 
   const previewHasValidationError =
     (printScope === 'all' &&
-      (hasInvalidOffers || hasInvalidRacks || hasInvalidNewArrivals)) ||
+      (hasInvalidOffers ||
+        hasInvalidRacks ||
+        hasInvalidNewArrivals ||
+        hasInvalidDiscountRacks)) ||
     (printScope === 'offer' && hasInvalidOffers) ||
     (printScope === 'rack' && hasInvalidRacks) ||
-    (printScope === 'newArrival' && hasInvalidNewArrivals);
+    (printScope === 'newArrival' && hasInvalidNewArrivals) ||
+    (printScope === 'discountRack' && hasInvalidDiscountRacks);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -444,6 +600,17 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={() => setActiveSection('discountRack')}
+                className={`hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 ${
+                  activeSection === 'discountRack'
+                    ? 'text-[var(--text-primary)] border-[#D91A22]'
+                    : 'border-transparent'
+                }`}
+              >
+                Discount Rack
+              </button>
+              <button
+                type="button"
                 onClick={() => openPrintPreview(activeSection)}
                 className="hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 border-transparent"
               >
@@ -472,7 +639,9 @@ export default function App() {
                     ? `Print Offer (${offerSummary.totalPages}p)`
                     : activeSection === 'rack'
                       ? `Print Rack (${rackSummary.totalPages}p)`
-                      : `Print New (${newArrivalSummary.totalPages}p)`}
+                      : activeSection === 'newArrival'
+                        ? `Print New (${newArrivalSummary.totalPages}p)`
+                        : `Print Discount (${discountRackSummary.totalPages}p)`}
               </button>
             </div>
           </div>
@@ -500,9 +669,9 @@ export default function App() {
               </div>
 
               {/* Live Totals Summary */}
-              <div className="grid grid-cols-3 gap-3 rounded-2xl liquid-glass-card px-4 py-3 sm:px-5 sm:py-3.5 sm:flex sm:items-center sm:gap-6 text-sm shrink-0">
+              <div className="grid grid-cols-[0.85fr_0.95fr_1.45fr] gap-2 sm:gap-6 rounded-2xl liquid-glass-card px-3.5 py-3 sm:px-5 sm:py-3.5 sm:flex sm:items-center text-sm shrink-0">
                 <div className="text-center sm:text-left">
-                  <span className="block text-[11px] sm:text-xs text-[var(--text-muted)]">
+                  <span className="block text-[10.5px] sm:text-xs text-[var(--text-muted)] whitespace-nowrap">
                     Total Labels
                   </span>
                   <span
@@ -514,7 +683,7 @@ export default function App() {
                 </div>
                 <div className="hidden sm:block h-8 w-px bg-[var(--divider)]" aria-hidden="true" />
                 <div className="text-center sm:text-left">
-                  <span className="block text-[11px] sm:text-xs text-[var(--text-muted)]">
+                  <span className="block text-[10.5px] sm:text-xs text-[var(--text-muted)] whitespace-nowrap">
                     A4 Pages (All)
                   </span>
                   <span
@@ -526,19 +695,19 @@ export default function App() {
                 </div>
                 <div className="hidden sm:block h-8 w-px bg-[var(--divider)]" aria-hidden="true" />
                 <div className="text-center sm:text-left">
-                  <span className="block text-[11px] sm:text-xs text-[var(--text-muted)]">
-                    Offer / Rack / New
+                  <span className="block text-[10.5px] sm:text-xs text-[var(--text-muted)] whitespace-nowrap">
+                    Offer / Rack / New / Disc
                   </span>
-                  <span className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tabular-nums">
-                    {offers.length} / {racks.length} / {newArrivals.length}
+                  <span className="text-base sm:text-xl font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+                    {offers.length} / {racks.length} / {newArrivals.length} / {discountRacks.length}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Three Section Switcher Options */}
+            {/* Four Section Switcher Options */}
             <div
-              className="mt-5 sm:mt-6 grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4"
+              className="mt-5 sm:mt-6 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4"
               role="tablist"
               aria-label="Label types"
             >
@@ -646,6 +815,41 @@ export default function App() {
                   {newArrivals.length}
                 </span>
               </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeSection === 'discountRack'}
+                onClick={() => setActiveSection('discountRack')}
+                className={`group flex items-center justify-between gap-3 sm:gap-4 rounded-2xl p-4 sm:p-5 text-left transition-transform duration-150 cursor-pointer min-w-0 active:scale-[0.995] liquid-glass-card ${
+                  activeSection === 'discountRack'
+                    ? 'border-[#FACC15]/80 ring-1 ring-[#D91A22]/35'
+                    : 'hover:border-[var(--glass-border-hover)]'
+                }`}
+              >
+                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                  <div
+                    className={`flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 ${
+                      activeSection === 'discountRack'
+                        ? 'bg-[#FACC15] text-[#D91A22] border-2 border-[#D91A22] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-6px_rgba(250,204,21,0.45)]'
+                        : 'bg-[#FACC15]/90 border border-[#D91A22]/60 text-[#D91A22] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]'
+                    }`}
+                  >
+                    <Percent className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-sm sm:text-base font-extrabold tracking-tight text-[var(--text-primary)]">
+                      DISCOUNT RACK LABELS
+                    </span>
+                    <span className="mt-0.5 block text-xs text-[var(--text-muted)] tabular-nums">
+                      {discountRackSpec.label} · Yellow &amp; Red · {discountRackSpec.perPage} per A4 page
+                    </span>
+                  </div>
+                </div>
+                <span className="text-lg font-bold text-[var(--text-primary)] tabular-nums shrink-0">
+                  {discountRacks.length}
+                </span>
+              </button>
             </div>
 
             {/* Print & Formatting Toolbar */}
@@ -688,6 +892,16 @@ export default function App() {
                 >
                   <Printer className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Print New ({newArrivalSummary.totalPages}p)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => triggerPrint('discountRack')}
+                  aria-label={`Print Discount Rack Labels (${discountRackSummary.totalPages} ${discountRackSummary.totalPages === 1 ? 'page' : 'pages'})`}
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-[42px] sm:min-h-0 sm:h-9 w-full sm:w-auto text-xs font-extrabold text-[#0F172A] bg-[#FACC15] border border-[#D91A22]/70 rounded-xl hover:bg-[#FDE047] active:scale-[0.985] transition-transform whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Printer className="h-3.5 w-3.5 shrink-0 text-[#D91A22]" aria-hidden="true" />
+                  <span>Print Discount ({discountRackSummary.totalPages}p)</span>
                 </button>
 
                 {nonEmptyTypesCount >= 2 && (
@@ -822,7 +1036,7 @@ export default function App() {
                     onOpenBulkPaste={() => setBulkPasteOpen(true)}
                   />
                 </motion.div>
-              ) : (
+              ) : activeSection === 'newArrival' ? (
                 <motion.div
                   key="new-arrival-workspace"
                   initial={{ opacity: 0, y: 8 }}
@@ -841,6 +1055,26 @@ export default function App() {
                     onOpenBulkPaste={() => setBulkPasteOpen(true)}
                   />
                 </motion.div>
+              ) : (
+                <motion.div
+                  key="discount-rack-workspace"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <DiscountRackEntryManager
+                    discountRacks={discountRacks}
+                    settings={settings}
+                    showAllErrors={showAllErrors}
+                    onAddDiscountRack={handleAddDiscountRack}
+                    onDuplicateDiscountRack={handleDuplicateDiscountRack}
+                    onUpdateDiscountRack={handleUpdateDiscountRack}
+                    onRemoveDiscountRack={handleRemoveDiscountRack}
+                    onChangeDiscountRackSize={handleChangeDiscountRackSize}
+                    onOpenBulkPaste={() => setBulkPasteOpen(true)}
+                  />
+                </motion.div>
               )}
             </AnimatePresence>
           </section>
@@ -852,6 +1086,7 @@ export default function App() {
         offers={offers}
         racks={racks}
         newArrivals={newArrivals}
+        discountRacks={discountRacks}
         scope={printScope}
         settings={settings}
         hasValidationError={previewHasValidationError}
@@ -867,7 +1102,7 @@ export default function App() {
       <ConfirmDialog
         open={confirmClearOpen}
         title="Clear all label entries?"
-        description="This will remove all Offer Price Labels, Rack Price Labels, and New Arrival Labels from this workspace and clear saved browser data. This action cannot be undone."
+        description="This will remove all Offer Price Labels, Rack Price Labels, New Arrival Labels, and Discount Rack Labels from this workspace and clear saved browser data. This action cannot be undone."
         confirmLabel="Clear All Entries"
         onConfirm={handleConfirmClearAll}
         onCancel={() => setConfirmClearOpen(false)}
@@ -880,6 +1115,7 @@ export default function App() {
         onAddOffers={handleBulkAddOffers}
         onAddRacks={handleBulkAddRacks}
         onAddNewArrivals={handleBulkAddNewArrivals}
+        onAddDiscountRacks={handleBulkAddDiscountRacks}
         onClose={() => setBulkPasteOpen(false)}
       />
 
@@ -888,6 +1124,7 @@ export default function App() {
         offers={offers}
         racks={racks}
         newArrivals={newArrivals}
+        discountRacks={discountRacks}
         scope={printScope}
         settings={settings}
       />

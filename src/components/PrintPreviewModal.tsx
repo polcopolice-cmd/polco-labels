@@ -2,13 +2,20 @@ import React, { useEffect } from 'react';
 import { AlertCircle, Printer, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import type {
+  DiscountRackLabelEntry,
   LabelSettings,
   NewArrivalLabelEntry,
   OfferLabelEntry,
   PrintScope,
   RackLabelEntry,
 } from '../types/labels';
-import { A4_SPEC, buildA4Pages, calculatePrintSummary } from '../utils/pagination';
+import {
+  A4_SPEC,
+  buildA4Pages,
+  calculatePrintSummary,
+  getDiscountRackA4Spec,
+} from '../utils/pagination';
+import { DiscountRackLabelCard } from './DiscountRackLabelCard';
 import { NewArrivalLabelCard } from './NewArrivalLabelCard';
 import { OfferLabelCard } from './OfferLabelCard';
 import { RackLabelCard } from './RackLabelCard';
@@ -18,6 +25,7 @@ interface PrintPreviewModalProps {
   offers: OfferLabelEntry[];
   racks: RackLabelEntry[];
   newArrivals: NewArrivalLabelEntry[];
+  discountRacks: DiscountRackLabelEntry[];
   scope: PrintScope;
   settings: LabelSettings;
   hasValidationError: boolean;
@@ -36,6 +44,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
   offers,
   racks,
   newArrivals,
+  discountRacks,
   scope,
   settings,
   hasValidationError,
@@ -71,8 +80,24 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
 
   const previewScale = Math.min(1.35, fitScale * zoomFactor);
 
-  const pages = buildA4Pages(offers, racks, scope, newArrivals);
-  const summary = calculatePrintSummary(offers, racks, scope, newArrivals);
+  const discountSize = settings.discountRackSize === '3x2' ? '3x2' : '2x3';
+  const discountSpec = getDiscountRackA4Spec(discountSize);
+  const pages = buildA4Pages(
+    offers,
+    racks,
+    scope,
+    newArrivals,
+    discountRacks,
+    discountSize
+  );
+  const summary = calculatePrintSummary(
+    offers,
+    racks,
+    scope,
+    newArrivals,
+    discountRacks,
+    discountSize
+  );
 
   return (
     <AnimatePresence>
@@ -119,7 +144,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--subtle-hover)]'
                   }`}
                 >
-                  All ({offers.length + racks.length + newArrivals.length})
+                  All ({offers.length + racks.length + newArrivals.length + discountRacks.length})
                 </button>
                 <button
                   type="button"
@@ -153,6 +178,17 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   }`}
                 >
                   New ({newArrivals.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeScope('discountRack')}
+                  className={`flex-1 sm:flex-none px-2.5 sm:px-3 py-2 sm:py-1.5 text-xs font-semibold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                    scope === 'discountRack'
+                      ? 'liquid-glass-cta shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--subtle-hover)]'
+                  }`}
+                >
+                  Discount ({discountRacks.length})
                 </button>
               </div>
             </div>
@@ -235,7 +271,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                   No labels in this print selection
                 </h3>
                 <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-                  Add Offer or Rack labels in the editor before previewing or printing A4 pages.
+                  Add Offer, Rack, New Arrival, or Discount Rack labels in the editor before previewing or printing A4 pages.
                 </p>
               </div>
             ) : (
@@ -252,7 +288,9 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                           ? `Offer Price Labels (${page.items.length} / ${A4_SPEC.offer.perPage} max)`
                           : page.type === 'rack'
                             ? `Rack Price Labels (${page.items.length} / ${A4_SPEC.rack.perPage} max)`
-                            : `New Arrival Labels (${page.items.length} / ${A4_SPEC.newArrival.perPage} max)`}
+                            : page.type === 'newArrival'
+                              ? `New Arrival Labels (${page.items.length} / ${A4_SPEC.newArrival.perPage} max)`
+                              : `Discount Rack Labels (${page.items.length} / ${discountSpec.perPage} max)`}
                       </span>
                     </div>
 
@@ -318,7 +356,7 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                               />
                             ))}
                           </div>
-                        ) : (
+                        ) : page.type === 'newArrival' ? (
                           <div
                             style={{
                               display: 'grid',
@@ -333,6 +371,27 @@ export const PrintPreviewModal: React.FC<PrintPreviewModalProps> = ({
                                 key={entry.id}
                                 entry={entry}
                                 showCurrencySymbol={settings.showCurrencySymbol}
+                                showCutGuide={settings.showCutGuides}
+                                forPrint
+                              />
+                            ))}
+                          </div>
+                        ) : (
+                          <div
+                            style={{
+                              display: 'grid',
+                              gridTemplateColumns: `repeat(${discountSpec.columns}, ${discountSpec.widthIn}in)`,
+                              gap: `${discountSpec.gapMm}mm`,
+                              justifyContent: 'start',
+                              alignContent: 'start',
+                            }}
+                          >
+                            {(page.items as DiscountRackLabelEntry[]).map((entry) => (
+                              <DiscountRackLabelCard
+                                key={entry.id}
+                                entry={entry}
+                                showCurrencySymbol={settings.showCurrencySymbol}
+                                size={discountSize}
                                 showCutGuide={settings.showCutGuides}
                                 forPrint
                               />
