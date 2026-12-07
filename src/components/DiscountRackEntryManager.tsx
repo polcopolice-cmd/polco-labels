@@ -21,6 +21,8 @@ import {
   calculateDiscountedPrice,
   calculateImpliedDiscountPercent,
   formatMvrPrice,
+  parseNonNegativePriceValue,
+  parsePriceValue,
   resolveDiscountPercentBadge,
   validateDiscountRackEntry,
 } from '../utils/formatting';
@@ -140,7 +142,7 @@ export const DiscountRackEntryManager: React.FC<
     entry: DiscountRackLabelEntry,
     nextWasRaw: string
   ) => {
-    const sanitized = nextWasRaw.replace(/-/g, '');
+    const sanitized = nextWasRaw.replace(/[-\u2212]/g, '');
     if (entry.autoCalculate) {
       const computed = calculateDiscountedPrice(
         sanitized,
@@ -166,7 +168,7 @@ export const DiscountRackEntryManager: React.FC<
     entry: DiscountRackLabelEntry,
     nextPctRaw: string
   ) => {
-    const sanitized = nextPctRaw.replace(/[-%]/g, '');
+    const sanitized = nextPctRaw.replace(/[-%\u2212]/g, '');
     if (!entry.autoCalculate) {
       onUpdateDiscountRack(entry.id, {
         discountPercent: sanitized,
@@ -184,7 +186,7 @@ export const DiscountRackEntryManager: React.FC<
     entry: DiscountRackLabelEntry,
     nextNowRaw: string
   ) => {
-    const sanitized = nextNowRaw.replace(/-/g, '');
+    const sanitized = nextNowRaw.replace(/[-\u2212]/g, '');
     const impliedPct = calculateImpliedDiscountPercent(
       entry.wasPrice,
       sanitized
@@ -214,12 +216,17 @@ export const DiscountRackEntryManager: React.FC<
       });
       setPendingFocus({ id: entry.id, field: 'discountPercent' });
     } else {
+      const nextNow =
+        entry.nowPrice.trim() !== ''
+          ? entry.nowPrice
+          : (calculateDiscountedPrice(entry.wasPrice, entry.discountPercent) ?? '');
       const nextPct =
         entry.discountPercent.trim() !== ''
           ? entry.discountPercent
-          : (calculateImpliedDiscountPercent(entry.wasPrice, entry.nowPrice) ?? '');
+          : (calculateImpliedDiscountPercent(entry.wasPrice, nextNow) ?? '');
       onUpdateDiscountRack(entry.id, {
         autoCalculate: false,
+        nowPrice: nextNow,
         discountPercent: nextPct,
       });
       setPendingFocus({ id: entry.id, field: 'nowPrice' });
@@ -233,7 +240,7 @@ export const DiscountRackEntryManager: React.FC<
     field: DiscountRackField
   ) => {
     if (
-      e.key === '-' &&
+      (e.key === '-' || e.key === '\u2212') &&
       (field === 'wasPrice' || field === 'discountPercent' || field === 'nowPrice')
     ) {
       e.preventDefault();
@@ -436,7 +443,7 @@ export const DiscountRackEntryManager: React.FC<
                         {!isEditing && (
                           <>
                             <span className="text-sm font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
-                              {effectiveNowRaw.trim()
+                              {parseNonNegativePriceValue(effectiveNowRaw) !== null
                                 ? formatMvrPrice(
                                     effectiveNowRaw,
                                     settings.showCurrencySymbol
@@ -588,26 +595,26 @@ export const DiscountRackEntryManager: React.FC<
                               data-testid={`discount-mode-auto-${index + 1}`}
                               aria-pressed={entry.autoCalculate}
                               onClick={() => handleSetPricingMode(entry, true)}
-                              className={`px-3 py-1.5 sm:py-1 text-xs font-bold rounded-lg whitespace-nowrap cursor-pointer ${
+                              className={`px-3 py-1.5 sm:py-1 text-xs font-bold tracking-wide rounded-lg whitespace-nowrap cursor-pointer ${
                                 entry.autoCalculate
                                   ? 'bg-[#FACC15] text-[#0F172A] shadow-sm'
                                   : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                               }`}
                             >
-                              Auto Mode
+                              AUTO
                             </button>
                             <button
                               type="button"
                               data-testid={`discount-mode-manual-${index + 1}`}
                               aria-pressed={!entry.autoCalculate}
                               onClick={() => handleSetPricingMode(entry, false)}
-                              className={`px-3 py-1.5 sm:py-1 text-xs font-bold rounded-lg whitespace-nowrap cursor-pointer ${
+                              className={`px-3 py-1.5 sm:py-1 text-xs font-bold tracking-wide rounded-lg whitespace-nowrap cursor-pointer ${
                                 !entry.autoCalculate
                                   ? 'bg-[#D91A22] text-white shadow-sm'
                                   : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                               }`}
                             >
-                              Manual Mode
+                              MANUAL
                             </button>
                           </div>
                         </div>
@@ -755,12 +762,14 @@ export const DiscountRackEntryManager: React.FC<
                             Original (WAS)
                           </span>
                           <span className="mt-0.5 block font-semibold text-[var(--text-secondary)] line-through tabular-nums">
-                            {entry.wasPrice.trim()
+                            {parsePriceValue(entry.wasPrice) !== null
                               ? formatMvrPrice(
                                   entry.wasPrice,
                                   settings.showCurrencySymbol
                                 )
-                              : '--.--'}
+                              : settings.showCurrencySymbol
+                                ? 'MVR --.--'
+                                : '--.--'}
                           </span>
                         </div>
                         <div>
@@ -775,16 +784,18 @@ export const DiscountRackEntryManager: React.FC<
                           <span className="block text-xs text-[var(--text-muted)]">
                             Final (NOW){' '}
                             <span className="text-[10px]">
-                              ({entry.autoCalculate ? 'Auto' : 'Manual'})
+                              ({entry.autoCalculate ? 'AUTO' : 'MANUAL'})
                             </span>
                           </span>
                           <span className="mt-0.5 block font-bold text-[var(--text-primary)] tabular-nums">
-                            {effectiveNowRaw.trim()
+                            {parseNonNegativePriceValue(effectiveNowRaw) !== null
                               ? formatMvrPrice(
                                   effectiveNowRaw,
                                   settings.showCurrencySymbol
                                 )
-                              : '--.--'}
+                              : settings.showCurrencySymbol
+                                ? 'MVR --.--'
+                                : '--.--'}
                           </span>
                         </div>
                       </div>
