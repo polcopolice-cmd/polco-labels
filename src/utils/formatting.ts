@@ -261,18 +261,18 @@ export function formatDiscountPercentBadge(raw: string): string | null {
 }
 
 /**
- * Rounds a calculated currency amount to the nearest multiple of MVR 5
- * (ending in 0 or 5) using standard mathematical nearest-5 rounding.
+ * Rounds a calculated currency amount to the nearest multiple of MVR 10
+ * (standard mathematical rounding: .50 of a 10-unit step rounds up).
  */
-export function roundToNearestMvr5(value: number): number {
+export function roundToNearestMvr10(value: number): number {
   if (!Number.isFinite(value) || value <= 0) return 0;
   const normalized = Number(value.toFixed(6));
-  return Math.max(0, Math.round(normalized / 5) * 5);
+  return Math.max(0, Math.round(normalized / 10) * 10);
 }
 
 /**
- * Calculates the implied discount percentage from Original (WAS) and Final (NOW) prices.
- * Returns a clean numeric string without '%' (e.g. "25", "12.5"), or null when NOW >= WAS or invalid.
+ * Calculates the implied discount percentage string (without % sign) from WAS and NOW prices.
+ * Returns null if prices are invalid or NOW >= WAS.
  */
 export function calculateImpliedDiscountPercent(
   wasPriceRaw: string,
@@ -280,11 +280,13 @@ export function calculateImpliedDiscountPercent(
 ): string | null {
   const wasNum = parsePriceValue(wasPriceRaw);
   const nowNum = parseNonNegativePriceValue(nowPriceRaw);
-  if (wasNum === null || nowNum === null || wasNum <= nowNum) return null;
+  if (wasNum === null || nowNum === null) return null;
+  if (nowNum >= wasNum) return '0';
 
   const impliedPct = Number((((wasNum - nowNum) / wasNum) * 100).toFixed(6));
   const rounded = Math.round(impliedPct * 10) / 10;
-  if (rounded <= 0 || rounded > 100) return null;
+  if (rounded <= 0) return '0';
+  if (rounded > 100) return '100';
   return Number.isInteger(rounded)
     ? rounded.toString()
     : rounded.toFixed(1).replace(/\.0$/, '');
@@ -292,9 +294,8 @@ export function calculateImpliedDiscountPercent(
 
 /**
  * Resolves the percentage badge to show on a Discount Rack label.
- * Whenever both WAS and final NOW prices are valid, derives the actual discount
- * percentage from those final selling prices so the badge never contradicts
- * smart-rounded or manually entered prices.
+ * Whenever both WAS and NOW are valid, calculates the actual discount percentage from the
+ * final selling price (including after Auto Mode MVR 10 rounding or Manual price entry).
  */
 export function resolveDiscountPercentBadge(
   discountPercentRaw: string,
@@ -303,16 +304,21 @@ export function resolveDiscountPercentBadge(
 ): string | null {
   const wasNum = parsePriceValue(wasPriceRaw);
   const nowNum = parseNonNegativePriceValue(nowPriceRaw);
+
   if (wasNum !== null && nowNum !== null) {
+    if (wasNum <= nowNum) return null;
     const implied = calculateImpliedDiscountPercent(wasPriceRaw, nowPriceRaw);
-    return implied ? `${implied}% OFF` : null;
+    if (!implied || implied === '0') return null;
+    return `${implied}% OFF`;
   }
+
   return formatDiscountPercentBadge(discountPercentRaw);
 }
 
 /**
- * Calculates Discounted Price = Original Price × (1 - Discount Percentage / 100)
- * and automatically rounds the final price to the nearest multiple of MVR 5.
+ * Calculates Final Price in AUTO MODE:
+ * Final Price = Original Price - (Original Price * Discount Percentage / 100)
+ * rounded to the nearest MVR 10 with two decimal places (.00).
  * Returns null if inputs are invalid.
  */
 export function calculateDiscountedPrice(
@@ -327,8 +333,8 @@ export function calculateDiscountedPrice(
   if (pct === null) return null;
 
   const rawFinal = wasNum * (1 - pct / 100);
-  const roundedTo5 = roundToNearestMvr5(rawFinal);
-  return roundedTo5.toFixed(2);
+  const roundedTo10 = roundToNearestMvr10(rawFinal);
+  return roundedTo10.toFixed(2);
 }
 
 /**

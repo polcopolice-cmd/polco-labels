@@ -1,5 +1,5 @@
 import type { OfferLabelEntry, RackLabelEntry } from '../types/labels';
-import { parsePriceValue, roundToNearestMvr5 } from './formatting';
+import { parsePriceValue, roundToNearestMvr10 } from './formatting';
 
 export interface BulkOfferParseResult {
   entries: OfferLabelEntry[];
@@ -352,7 +352,7 @@ export function parseBulkDiscountRackText(text: string): BulkDiscountRackParseRe
       return;
     }
 
-    const roundedFinal = roundToNearestMvr5(wasNum * (1 - pctNum / 100));
+    const roundedFinal = roundToNearestMvr10(wasNum * (1 - pctNum / 100));
 
     entries.push({
       id: makeId('discount', idx),
