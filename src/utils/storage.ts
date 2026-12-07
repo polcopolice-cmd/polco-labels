@@ -5,6 +5,7 @@ import type {
   OfferLabelEntry,
   RackLabelEntry,
 } from '../types/labels';
+import { calculateDiscountedPrice } from './formatting';
 
 const STORAGE_KEY = 'polco_price_label_generator_v1';
 
@@ -98,16 +99,25 @@ export function loadWorkspaceState(): StoredWorkspaceState {
       ? parsed.newArrivals.filter(isUserCreatedNewArrival)
       : [];
     const discountRacks = Array.isArray(parsed.discountRacks)
-      ? parsed.discountRacks.filter(isUserCreatedDiscountRack).map((d) => ({
-          id: d.id,
-          itemName: String(d.itemName ?? ''),
-          productCode: String(d.productCode ?? ''),
-          wasPrice: String(d.wasPrice ?? ''),
-          discountPercent: String(d.discountPercent ?? ''),
-          nowPrice: String(d.nowPrice ?? ''),
-          autoCalculate:
-            typeof d.autoCalculate === 'boolean' ? d.autoCalculate : true,
-        }))
+      ? parsed.discountRacks.filter(isUserCreatedDiscountRack).map((d) => {
+          const wasPrice = String(d.wasPrice ?? '');
+          const discountPercent = String(d.discountPercent ?? '');
+          const autoCalculate =
+            typeof d.autoCalculate === 'boolean' ? d.autoCalculate : true;
+          const storedNowPrice = String(d.nowPrice ?? '');
+          const resolvedAutoNow = autoCalculate
+            ? calculateDiscountedPrice(wasPrice, discountPercent)
+            : null;
+          return {
+            id: d.id,
+            itemName: String(d.itemName ?? ''),
+            productCode: String(d.productCode ?? ''),
+            wasPrice,
+            discountPercent,
+            nowPrice: resolvedAutoNow ?? storedNowPrice,
+            autoCalculate,
+          };
+        })
       : [];
 
     return {

@@ -537,12 +537,14 @@ test('parseBulkNewArrivalText, duplicate, keyboard nav, and templates support Ne
 
 import {
   calculateDiscountedPrice,
+  calculateImpliedDiscountPercent,
   formatDiscountPercentBadge,
   getDiscountRackTypography,
   isDiscountRackEntryValid,
   parseDiscountPercent,
   parseNonNegativePriceValue,
   resolveDiscountPercentBadge,
+  roundToNearestMvr5,
   validateDiscountRackEntry,
 } from './formatting';
 import {
@@ -552,10 +554,31 @@ import {
 import { getNextDiscountRackTarget } from './keyboardNav';
 import type { DiscountRackLabelEntry } from '../types/labels';
 
-test('calculateDiscountedPrice computes Final Price = Original - (Original * % / 100) accurately', () => {
+test('calculateDiscountedPrice rounds Final Price to nearest MVR 5 and resolves consistent %', () => {
+  // All prompt rounding examples
+  assert.equal(roundToNearestMvr5(110.5), 110);
+  assert.equal(roundToNearestMvr5(112), 110);
+  assert.equal(roundToNearestMvr5(113), 115);
+  assert.equal(roundToNearestMvr5(117.8), 120);
+  assert.equal(roundToNearestMvr5(243), 245);
+  assert.equal(roundToNearestMvr5(258), 260);
+  assert.equal(roundToNearestMvr5(252), 250);
+  assert.equal(roundToNearestMvr5(253), 255);
+  assert.equal(roundToNearestMvr5(112.5), 115); // standard midpoint rounds up
+
+  // End-to-end calculateDiscountedPrice (Original * (1 - % / 100) rounded to nearest 5)
   assert.equal(calculateDiscountedPrice('100', '20'), '80.00');
   assert.equal(calculateDiscountedPrice('100.00', '20'), '80.00');
-  assert.equal(calculateDiscountedPrice('49.95', '15'), '42.46');
+  assert.equal(calculateDiscountedPrice('150', '25'), '115.00'); // 112.50 -> 115.00
+  assert.equal(calculateDiscountedPrice('49.95', '15'), '40.00'); // 42.4575 -> 40.00
+  assert.equal(calculateDiscountedPrice('221', '50'), '110.00'); // 110.50 -> 110.00
+  assert.equal(calculateDiscountedPrice('140', '20'), '110.00'); // 112.00 -> 110.00
+  assert.equal(calculateDiscountedPrice('226', '50'), '115.00'); // 113.00 -> 115.00
+  assert.equal(calculateDiscountedPrice('147.25', '20'), '120.00'); // 117.80 -> 120.00
+  assert.equal(calculateDiscountedPrice('270', '10'), '245.00'); // 243.00 -> 245.00
+  assert.equal(calculateDiscountedPrice('300', '14'), '260.00'); // 258.00 -> 260.00
+  assert.equal(calculateDiscountedPrice('280', '10'), '250.00'); // 252.00 -> 250.00
+  assert.equal(calculateDiscountedPrice('253', '0'), '255.00'); // 253.00 -> 255.00
   assert.equal(calculateDiscountedPrice('100', ''), '100.00');
   assert.equal(calculateDiscountedPrice('100', '100'), '0.00');
   assert.equal(calculateDiscountedPrice('100', '0'), '100.00');
@@ -574,7 +597,16 @@ test('calculateDiscountedPrice computes Final Price = Original - (Original * % /
   assert.equal(formatDiscountPercentBadge('20%'), '20% OFF');
   assert.equal(formatDiscountPercentBadge('0'), null);
 
+  // Implied percentage & badge consistency with final rounded selling price
+  assert.equal(calculateImpliedDiscountPercent('100', '75'), '25');
+  assert.equal(calculateImpliedDiscountPercent('200', '145.50'), '27.3');
+  assert.equal(calculateImpliedDiscountPercent('200', '143.50'), '28.3');
+  assert.equal(calculateImpliedDiscountPercent('100', '100'), null);
+  assert.equal(calculateImpliedDiscountPercent('100', '120'), null);
+
   assert.equal(resolveDiscountPercentBadge('20', '100', '80'), '20% OFF');
+  assert.equal(resolveDiscountPercentBadge('12', '100', '90'), '10% OFF');
+  assert.equal(resolveDiscountPercentBadge('2', '100', '100'), null);
   assert.equal(resolveDiscountPercentBadge('', '100', '75'), '25% OFF');
   assert.equal(resolveDiscountPercentBadge('', '100', '100'), null);
 });
@@ -705,7 +737,7 @@ test('parseBulkDiscountRackText, duplicate, keyboard nav, and templates support 
   assert.equal(bulk.entries[0].discountPercent, '20');
   assert.equal(bulk.entries[0].nowPrice, '80.00');
   assert.equal(bulk.entries[1].itemName, 'Wireless Mouse');
-  assert.equal(bulk.entries[1].nowPrice, '112.50');
+  assert.equal(bulk.entries[1].nowPrice, '115.00'); // 150 * 0.75 = 112.50 -> nearest 5 = 115.00
   assert.equal(bulk.entries[2].productCode, 'BS-09');
   assert.equal(bulk.entries[2].nowPrice, '280.00');
 

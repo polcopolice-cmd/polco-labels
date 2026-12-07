@@ -19,7 +19,9 @@ import type {
 } from '../types/labels';
 import {
   calculateDiscountedPrice,
+  calculateImpliedDiscountPercent,
   formatMvrPrice,
+  parseDiscountPercent,
   resolveDiscountPercentBadge,
   validateDiscountRackEntry,
 } from '../utils/formatting';
@@ -150,7 +152,12 @@ export const DiscountRackEntryManager: React.FC<
         nowPrice: computed ?? '',
       });
     } else {
-      onUpdateDiscountRack(entry.id, { wasPrice: sanitized });
+      const impliedPct =
+        calculateImpliedDiscountPercent(sanitized, entry.nowPrice) ?? '';
+      onUpdateDiscountRack(entry.id, {
+        wasPrice: sanitized,
+        discountPercent: impliedPct,
+      });
     }
   };
 
@@ -158,16 +165,13 @@ export const DiscountRackEntryManager: React.FC<
     entry: DiscountRackLabelEntry,
     nextPctRaw: string
   ) => {
+    if (!entry.autoCalculate) return;
     const sanitized = nextPctRaw.replace(/[-%]/g, '');
-    if (entry.autoCalculate) {
-      const computed = calculateDiscountedPrice(entry.wasPrice, sanitized);
-      onUpdateDiscountRack(entry.id, {
-        discountPercent: sanitized,
-        nowPrice: computed ?? '',
-      });
-    } else {
-      onUpdateDiscountRack(entry.id, { discountPercent: sanitized });
-    }
+    const computed = calculateDiscountedPrice(entry.wasPrice, sanitized);
+    onUpdateDiscountRack(entry.id, {
+      discountPercent: sanitized,
+      nowPrice: computed ?? '',
+    });
   };
 
   const handleManualNowPriceChange = (
@@ -175,23 +179,42 @@ export const DiscountRackEntryManager: React.FC<
     nextNowRaw: string
   ) => {
     const sanitized = nextNowRaw.replace(/-/g, '');
-    onUpdateDiscountRack(entry.id, { nowPrice: sanitized });
+    const impliedPct =
+      calculateImpliedDiscountPercent(entry.wasPrice, sanitized) ?? '';
+    onUpdateDiscountRack(entry.id, {
+      nowPrice: sanitized,
+      discountPercent: impliedPct,
+    });
   };
 
-  const handleToggleAutoCalculate = (entry: DiscountRackLabelEntry) => {
-    const nextAuto = !entry.autoCalculate;
+  const handleSetPricingMode = (
+    entry: DiscountRackLabelEntry,
+    nextAuto: boolean
+  ) => {
+    if (nextAuto === entry.autoCalculate) return;
     if (nextAuto) {
-      const computed = calculateDiscountedPrice(
-        entry.wasPrice,
-        entry.discountPercent
-      );
+      const nextPct =
+        entry.discountPercent.trim() ||
+        calculateImpliedDiscountPercent(entry.wasPrice, entry.nowPrice) ||
+        '';
+      const computed = calculateDiscountedPrice(entry.wasPrice, nextPct);
       onUpdateDiscountRack(entry.id, {
         autoCalculate: true,
+        discountPercent: nextPct,
         nowPrice: computed ?? '',
       });
+      setPendingFocus({ id: entry.id, field: 'discountPercent' });
     } else {
+      const startingNow =
+        entry.nowPrice.trim() ||
+        calculateDiscountedPrice(entry.wasPrice, entry.discountPercent) ||
+        '';
+      const impliedPct =
+        calculateImpliedDiscountPercent(entry.wasPrice, startingNow) ?? '';
       onUpdateDiscountRack(entry.id, {
         autoCalculate: false,
+        nowPrice: startingNow,
+        discountPercent: impliedPct,
       });
       setPendingFocus({ id: entry.id, field: 'nowPrice' });
     }
@@ -252,7 +275,11 @@ export const DiscountRackEntryManager: React.FC<
       return;
     }
     if (field === 'wasPrice') {
-      discountRefs.current[entry.id]?.focus();
+      if (entry.autoCalculate) {
+        discountRefs.current[entry.id]?.focus();
+      } else {
+        nowRefs.current[entry.id]?.focus();
+      }
       return;
     }
     if (field === 'discountPercent' && !entry.autoCalculate) {
@@ -291,7 +318,7 @@ export const DiscountRackEntryManager: React.FC<
               Discount Rack Label Entries
             </h2>
             <p className="text-sm text-[var(--text-muted)] mt-0.5">
-              {sizeSpec.label} yellow &amp; red labels · Auto-calculated final discount price
+              {sizeSpec.label} yellow &amp; red labels · Auto nearest MVR 5 or Manual price
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
@@ -361,6 +388,16 @@ export const DiscountRackEntryManager: React.FC<
                       entry.discountPercent
                     ) ?? '')
                   : entry.nowPrice;
+                const impliedPercentStr = calculateImpliedDiscountPercent(
+                  entry.wasPrice,
+                  effectiveNowRaw
+                );
+                const displayDiscountPercent = entry.autoCalculate
+                  ? entry.discountPercent
+                  : (impliedPercentStr ?? '');
+                const typedAutoPercent = entry.autoCalculate
+                  ? parseDiscountPercent(entry.discountPercent)
+                  : null;
                 const percentBadge = resolveDiscountPercentBadge(
                   entry.discountPercent,
                   entry.wasPrice,
@@ -532,6 +569,55 @@ export const DiscountRackEntryManager: React.FC<
                           </div>
                         </div>
 
+                        {/* Per-Label Pricing Mode Bar (AUTO / MANUAL) */}
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl liquid-glass-stage px-3 py-2">
+                          <div className="min-w-0">
+                            <span className="text-xs font-semibold text-[var(--text-primary)]">
+                              Price Mode
+                            </span>
+                            <span className="ml-2 text-xs text-[var(--text-muted)]">
+                              {entry.autoCalculate
+                                ? 'Auto rounds final price to nearest MVR 5'
+                                : 'Direct manual price · % updates automatically'}
+                            </span>
+                          </div>
+                          <div
+                            role="group"
+                            aria-label={`Price mode for Discount Rack ${index + 1}`}
+                            data-testid={`auto-calc-toggle-${index + 1}`}
+                            className="inline-flex items-center rounded-lg liquid-glass-segmented p-0.5 shrink-0"
+                          >
+                            <button
+                              type="button"
+                              aria-pressed={entry.autoCalculate}
+                              data-testid={`discount-mode-auto-${index + 1}`}
+                              onClick={() => handleSetPricingMode(entry, true)}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold tracking-wide transition-all cursor-pointer ${
+                                entry.autoCalculate
+                                  ? 'bg-[#FACC15] text-[#0F172A] shadow-sm'
+                                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                              }`}
+                            >
+                              <Calculator className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              AUTO
+                            </button>
+                            <button
+                              type="button"
+                              aria-pressed={!entry.autoCalculate}
+                              data-testid={`discount-mode-manual-${index + 1}`}
+                              onClick={() => handleSetPricingMode(entry, false)}
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold tracking-wide transition-all cursor-pointer ${
+                                !entry.autoCalculate
+                                  ? 'bg-[#D91A22] text-white shadow-sm'
+                                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                              }`}
+                            >
+                              <Pencil className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                              MANUAL
+                            </button>
+                          </div>
+                        </div>
+
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 items-start">
                           <div>
                             <label
@@ -580,7 +666,9 @@ export const DiscountRackEntryManager: React.FC<
                             >
                               Discount %{' '}
                               <span className="text-[var(--text-muted)]">
-                                (Optional, 0–100)
+                                {entry.autoCalculate
+                                  ? '(Optional, 0–100)'
+                                  : '(Auto from prices)'}
                               </span>
                             </label>
                             <input
@@ -590,8 +678,13 @@ export const DiscountRackEntryManager: React.FC<
                               id={`discount-pct-${entry.id}`}
                               type="text"
                               inputMode="decimal"
-                              value={entry.discountPercent}
-                              onFocus={(e) => e.currentTarget.select()}
+                              readOnly={!entry.autoCalculate}
+                              value={displayDiscountPercent}
+                              onFocus={(e) => {
+                                if (entry.autoCalculate) {
+                                  e.currentTarget.select();
+                                }
+                              }}
                               onChange={(e) =>
                                 handleDiscountPercentChange(entry, e.target.value)
                               }
@@ -603,11 +696,17 @@ export const DiscountRackEntryManager: React.FC<
                                   'discountPercent'
                                 )
                               }
-                              placeholder="e.g. 20"
+                              placeholder={
+                                entry.autoCalculate ? 'e.g. 20' : 'Auto %'
+                              }
                               aria-invalid={Boolean(
                                 shouldShowErrors && errors.discountPercent
                               )}
                               className={`w-full min-h-[44px] sm:min-h-0 rounded-xl liquid-glass-input px-3.5 py-2 text-base sm:text-sm tabular-nums ${
+                                !entry.autoCalculate
+                                  ? 'opacity-80 cursor-default'
+                                  : ''
+                              } ${
                                 shouldShowErrors && errors.discountPercent
                                   ? '!border-red-400/70 !bg-[var(--danger-input-bg)]'
                                   : ''
@@ -621,37 +720,15 @@ export const DiscountRackEntryManager: React.FC<
                           </div>
 
                           <div>
-                            <div className="flex items-center justify-between gap-2 mb-1.5">
-                              <label
-                                htmlFor={`discount-now-${entry.id}`}
-                                className="block text-xs font-semibold text-[var(--text-primary)]"
-                              >
-                                Final / NOW Price *
-                              </label>
-                              <button
-                                type="button"
-                                role="switch"
-                                aria-checked={entry.autoCalculate}
-                                data-testid={`auto-calc-toggle-${index + 1}`}
-                                onClick={() => handleToggleAutoCalculate(entry)}
-                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer transition-transform active:scale-[0.98] ${
-                                  entry.autoCalculate
-                                    ? 'bg-[#FACC15] text-[#0F172A] border border-[#D91A22]/60'
-                                    : 'liquid-glass-btn'
-                                }`}
-                                title={
-                                  entry.autoCalculate
-                                    ? 'Auto Calculate ON — click to edit Final Price manually'
-                                    : 'Manual Price ON — click to Auto Calculate from Original Price & %'
-                                }
-                              >
-                                <Calculator
-                                  className="h-3 w-3 shrink-0"
-                                  aria-hidden="true"
-                                />
-                                {entry.autoCalculate ? 'Auto' : 'Manual'}
-                              </button>
-                            </div>
+                            <label
+                              htmlFor={`discount-now-${entry.id}`}
+                              className="block text-xs font-semibold text-[var(--text-primary)] mb-1.5"
+                            >
+                              Final / NOW Price *{' '}
+                              <span className="text-[var(--text-muted)] font-normal">
+                                {entry.autoCalculate ? '(Nearest 5)' : '(Manual)'}
+                              </span>
+                            </label>
                             <input
                               ref={(el) => {
                                 nowRefs.current[entry.id] = el;
@@ -678,7 +755,7 @@ export const DiscountRackEntryManager: React.FC<
                                 handleFieldKeyDown(e, entry, index, 'nowPrice')
                               }
                               placeholder={
-                                entry.autoCalculate ? 'Auto-calculated' : '0.00'
+                                entry.autoCalculate ? 'Auto (0 / 5)' : '0.00'
                               }
                               aria-invalid={Boolean(
                                 shouldShowErrors && errors.nowPrice
@@ -704,8 +781,12 @@ export const DiscountRackEntryManager: React.FC<
                         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
                           <span>
                             {entry.autoCalculate
-                              ? 'Auto Calculate enabled: Final = Original − (Original × % ÷ 100)'
-                              : 'Manual mode: enter custom Final Price'}
+                              ? typedAutoPercent !== null &&
+                                impliedPercentStr !== null &&
+                                Number(impliedPercentStr) !== typedAutoPercent
+                                ? `Rounded to nearest MVR 5 · Label shows ${impliedPercentStr}% OFF to match final price`
+                                : 'Auto Mode: Final = Original × (1 − % ÷ 100), rounded to nearest MVR 5'
+                              : 'Manual Mode: Exact Final Price kept unchanged (no rounding)'}
                           </span>
                           <span className="hidden sm:inline">
                             Arrow keys move fields · Enter advances
