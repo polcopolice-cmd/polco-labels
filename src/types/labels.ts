@@ -1,4 +1,9 @@
-export type LabelSection = 'offer' | 'rack' | 'newArrival' | 'discountRack';
+export type LabelSection =
+  | 'offer'
+  | 'rack'
+  | 'newArrival'
+  | 'discountRack'
+  | 'box';
 
 export type PrintScope = 'all' | 'offer' | 'rack' | 'newArrival' | 'discountRack';
 

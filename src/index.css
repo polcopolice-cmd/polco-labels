@@ -519,10 +519,14 @@
     padding: 0 !important;
     background: #FFFFFF !important;
     color: #0F172A !important;
-    width: 210mm !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
     color-adjust: exact !important;
+  }
+
+  html:not([data-print-mode="box"]),
+  html:not([data-print-mode="box"]) body {
+    width: 210mm !important;
   }
 
   .no-print {
@@ -533,10 +537,21 @@
     min-height: 0 !important;
   }
 
-  .print-only-root {
+  html:not([data-print-mode="box"]) .print-only-root {
     display: block !important;
     position: static !important;
     width: 210mm !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  html[data-print-mode="box"] .print-only-root {
+    display: none !important;
+  }
+
+  html[data-print-mode="box"] .box-print-root {
+    display: block !important;
+    position: static !important;
     margin: 0 !important;
     padding: 0 !important;
   }
@@ -554,6 +569,20 @@
   }
 
   .a4-print-page:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  .box-print-page {
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    background: #FFFFFF !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    overflow: hidden !important;
+  }
+
+  .box-print-page:last-child {
     page-break-after: auto !important;
     break-after: auto !important;
   }

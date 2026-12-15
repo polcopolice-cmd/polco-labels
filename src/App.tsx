@@ -4,6 +4,7 @@ import {
   AlertCircle,
   Eye,
   Layers,
+  Package,
   Percent,
   Printer,
   Sparkles,
@@ -12,6 +13,8 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { AmbientGradientBackdrop } from './components/AmbientGradientBackdrop';
+import { BoxLabelPrintRenderer } from './components/BoxLabelPrintRenderer';
+import { BoxLabelWorkspace } from './components/BoxLabelWorkspace';
 import { BulkPasteModal } from './components/BulkPasteModal';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { DiscountRackEntryManager } from './components/DiscountRackEntryManager';
@@ -72,11 +75,21 @@ import {
   persistTheme,
   type ThemeMode,
 } from './utils/theme';
+import {
+  buildBoxLabelPages,
+  calculateBoxPageGeometry,
+  createDefaultBoxLabelConfig,
+  isBoxLabelConfigValid,
+  loadBoxLabelConfig,
+  saveBoxLabelConfig,
+  type BoxLabelConfig,
+} from './utils/boxLabels';
 
 export default function App() {
   const initialState = useMemo(() => loadWorkspaceState(), []);
   const initialTemplates = useMemo(() => loadSavedTemplates(), []);
   const initialTheme = useMemo(() => loadSavedTheme(), []);
+  const initialBoxConfig = useMemo(() => loadBoxLabelConfig(), []);
 
   const [theme, setTheme] = useState<ThemeMode>(initialTheme);
   const [activeSection, setActiveSection] = useState<LabelSection>('offer');
@@ -90,8 +103,14 @@ export default function App() {
   );
   const [settings, setSettings] = useState<LabelSettings>(initialState.settings);
   const [templates, setTemplates] = useState<LabelTemplate[]>(initialTemplates);
+  const [boxConfig, setBoxConfig] = useState<BoxLabelConfig>(initialBoxConfig);
 
   const [printScope, setPrintScope] = useState<PrintScope>('all');
+  const [printMode, setPrintMode] = useState<'price' | 'box'>('price');
+  const [boxPrintTarget, setBoxPrintTarget] = useState<{
+    mode: 'all' | 'currentPage';
+    pageNumber: number;
+  }>({ mode: 'all', pageNumber: 1 });
   const [previewOpen, setPreviewOpen] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [bulkPasteOpen, setBulkPasteOpen] = useState(false);
@@ -117,6 +136,22 @@ export default function App() {
   useEffect(() => {
     persistSavedTemplates(templates);
   }, [templates]);
+
+  useEffect(() => {
+    saveBoxLabelConfig(boxConfig);
+  }, [boxConfig]);
+
+  useEffect(() => {
+    const nextMode = activeSection === 'box' ? 'box' : 'price';
+    setPrintMode(nextMode);
+    if (nextMode === 'box') {
+      setBoxPrintTarget({ mode: 'all', pageNumber: 1 });
+    }
+  }, [activeSection]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-print-mode', printMode);
+  }, [printMode]);
 
   const discountRackSize: DiscountRackSize =
     settings.discountRackSize === '3x2' ? '3x2' : '2x3';
@@ -195,6 +230,29 @@ export default function App() {
     racks.length > 0 ||
     newArrivals.length > 0 ||
     discountRacks.length > 0;
+
+  const boxGeometry = useMemo(
+    () => calculateBoxPageGeometry(boxConfig),
+    [boxConfig]
+  );
+  const boxPages = useMemo(() => buildBoxLabelPages(boxConfig), [boxConfig]);
+  const isBoxConfigValid = useMemo(
+    () => isBoxLabelConfigValid(boxConfig),
+    [boxConfig]
+  );
+  const boxTotalLabels = useMemo(
+    () => boxPages.reduce((sum, p) => sum + p.items.length, 0),
+    [boxPages]
+  );
+  const boxPrintPages = useMemo(() => {
+    if (boxPrintTarget.mode === 'currentPage') {
+      const target = boxPages.find(
+        (p) => p.pageNumber === boxPrintTarget.pageNumber
+      );
+      return target ? [target] : boxPages.slice(0, 1);
+    }
+    return boxPages;
+  }, [boxPages, boxPrintTarget]);
 
   const handleAddOffer = (): string => {
     const entry = createEmptyOfferEntry();
@@ -451,7 +509,35 @@ export default function App() {
   const triggerPrint = (scope: PrintScope) => {
     if (!validateForScope(scope)) return;
     flushSync(() => {
+      setPrintMode('price');
       setPrintScope(scope);
+      document.documentElement.setAttribute('data-print-mode', 'price');
+    });
+    try {
+      window.print();
+    } catch {
+      setPrintAlertMessage(
+        'Your browser or a browser security extension blocked the print dialog in this preview. Allowlist this site in your extension, open the app directly, or press Ctrl+P / Cmd+P to print.'
+      );
+    }
+  };
+
+  const handlePrintBoxLabels = (
+    mode: 'all' | 'currentPage',
+    pageNumber = 1
+  ) => {
+    if (!isBoxConfigValid || boxPages.length === 0) {
+      setActiveSection('box');
+      setPrintAlertMessage(
+        'Fix highlighted Box Labels settings before printing or saving PDF.'
+      );
+      return;
+    }
+    setPrintAlertMessage(null);
+    flushSync(() => {
+      setPrintMode('box');
+      setBoxPrintTarget({ mode, pageNumber });
+      document.documentElement.setAttribute('data-print-mode', 'box');
     });
     try {
       window.print();
@@ -563,7 +649,7 @@ export default function App() {
 
             <nav
               aria-label="Primary sections"
-              className="hidden lg:flex items-center gap-5 xl:gap-6 text-sm font-medium text-[var(--text-muted)]"
+              className="hidden lg:flex items-center gap-4 xl:gap-5 text-sm font-medium text-[var(--text-muted)]"
             >
               <button
                 type="button"
@@ -611,11 +697,24 @@ export default function App() {
               </button>
               <button
                 type="button"
-                onClick={() => openPrintPreview(activeSection)}
-                className="hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 border-transparent"
+                onClick={() => setActiveSection('box')}
+                className={`hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 ${
+                  activeSection === 'box'
+                    ? 'text-[var(--text-primary)] border-[var(--text-primary)]'
+                    : 'border-transparent'
+                }`}
               >
-                Print Preview
+                Box Labels
               </button>
+              {activeSection !== 'box' && (
+                <button
+                  type="button"
+                  onClick={() => openPrintPreview(activeSection)}
+                  className="hover:text-[var(--text-primary)] whitespace-nowrap shrink-0 cursor-pointer py-1 border-b-2 border-transparent"
+                >
+                  Print Preview
+                </button>
+              )}
             </nav>
 
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -628,20 +727,24 @@ export default function App() {
               <button
                 type="button"
                 onClick={() =>
-                  triggerPrint(nonEmptyTypesCount >= 2 ? 'all' : activeSection)
+                  activeSection === 'box'
+                    ? handlePrintBoxLabels('all')
+                    : triggerPrint(nonEmptyTypesCount >= 2 ? 'all' : activeSection)
                 }
                 className="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 min-h-[40px] sm:min-h-0 sm:h-10 text-xs sm:text-sm font-semibold rounded-xl liquid-glass-cta whitespace-nowrap shrink-0 cursor-pointer shadow-sm"
               >
                 <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {nonEmptyTypesCount >= 2
-                  ? `Print All (${allSummary.totalPages}p)`
-                  : activeSection === 'offer'
-                    ? `Print Offer (${offerSummary.totalPages}p)`
-                    : activeSection === 'rack'
-                      ? `Print Rack (${rackSummary.totalPages}p)`
-                      : activeSection === 'newArrival'
-                        ? `Print New (${newArrivalSummary.totalPages}p)`
-                        : `Print Discount (${discountRackSummary.totalPages}p)`}
+                {activeSection === 'box'
+                  ? `Print Box (${boxPages.length}p)`
+                  : nonEmptyTypesCount >= 2
+                    ? `Print All (${allSummary.totalPages}p)`
+                    : activeSection === 'offer'
+                      ? `Print Offer (${offerSummary.totalPages}p)`
+                      : activeSection === 'rack'
+                        ? `Print Rack (${rackSummary.totalPages}p)`
+                        : activeSection === 'newArrival'
+                          ? `Print New (${newArrivalSummary.totalPages}p)`
+                          : `Print Discount (${discountRackSummary.totalPages}p)`}
               </button>
             </div>
           </div>
@@ -669,33 +772,35 @@ export default function App() {
               <div className="grid grid-cols-2 gap-2 sm:gap-6 rounded-2xl liquid-glass-card px-3.5 py-3 sm:px-5 sm:py-3.5 sm:flex sm:items-center text-sm shrink-0">
                 <div className="text-center sm:text-left">
                   <span className="block text-[10.5px] sm:text-xs text-[var(--text-muted)] whitespace-nowrap">
-                    Total Labels
+                    {activeSection === 'box' ? 'Box Labels' : 'Total Labels'}
                   </span>
                   <span
                     data-testid="total-labels-count"
                     className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tabular-nums"
                   >
-                    {allSummary.totalLabels}
+                    {activeSection === 'box' ? boxTotalLabels : allSummary.totalLabels}
                   </span>
                 </div>
                 <div className="hidden sm:block h-8 w-px bg-[var(--divider)]" aria-hidden="true" />
                 <div className="text-center sm:text-left">
                   <span className="block text-[10.5px] sm:text-xs text-[var(--text-muted)] whitespace-nowrap">
-                    A4 Pages (All)
+                    {activeSection === 'box'
+                      ? `${boxConfig.paperSize} Pages`
+                      : 'A4 Pages (All)'}
                   </span>
                   <span
                     data-testid="total-pages-count"
                     className="text-lg sm:text-xl font-bold text-[var(--text-primary)] tabular-nums"
                   >
-                    {allSummary.totalPages}
+                    {activeSection === 'box' ? boxPages.length : allSummary.totalPages}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Four Section Switcher Options */}
+            {/* Five Section Switcher Options */}
             <div
-              className="mt-5 sm:mt-6 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4"
+              className="mt-5 sm:mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-3.5"
               role="tablist"
               aria-label="Label types"
             >
@@ -704,32 +809,32 @@ export default function App() {
                 role="tab"
                 aria-selected={activeSection === 'offer'}
                 onClick={() => setActiveSection('offer')}
-                className={`group flex items-center justify-between gap-3 sm:gap-4 rounded-2xl p-4 sm:p-5 text-left transition-transform duration-150 cursor-pointer min-w-0 active:scale-[0.995] liquid-glass-card ${
+                className={`group flex items-center justify-between gap-3 rounded-2xl p-3.5 sm:p-4 text-left transition-transform duration-150 cursor-pointer min-w-0 active:scale-[0.995] liquid-glass-card ${
                   activeSection === 'offer'
                     ? 'border-[#E1262F]/60 ring-1 ring-[#E1262F]/25'
                     : 'hover:border-[var(--glass-border-hover)]'
                 }`}
               >
-                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className={`flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 ${
+                    className={`flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 ${
                       activeSection === 'offer'
                         ? 'bg-[#E1262F] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_20px_-6px_rgba(225,38,47,0.6)]'
                         : 'bg-[var(--accent-offer-soft)] border border-[var(--accent-offer-border)] text-[var(--accent-offer-text)] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
                     }`}
                   >
-                    <Tag className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+                    <Tag className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <span className="block text-sm sm:text-base font-extrabold tracking-tight text-[var(--text-primary)]">
+                    <span className="block text-xs sm:text-[13px] font-extrabold tracking-normal text-[var(--text-primary)]">
                       OFFER PRICE LABELS
                     </span>
-                    <span className="mt-0.5 block text-xs text-[var(--text-muted)] tabular-nums">
-                      2&quot; × 3&quot; · Red &amp; White · 9 per A4 page
+                    <span className="mt-0.5 block text-[11px] text-[var(--text-muted)] tabular-nums">
+                      2&quot; × 3&quot; · Red &amp; White · 9/page
                     </span>
                   </div>
                 </div>
-                <span className="text-lg font-bold text-[var(--text-primary)] tabular-nums shrink-0">
+                <span className="text-base sm:text-lg font-bold text-[var(--text-primary)] tabular-nums shrink-0">
                   {offers.length}
                 </span>
               </button>
@@ -739,32 +844,32 @@ export default function App() {
                 role="tab"
                 aria-selected={activeSection === 'rack'}
                 onClick={() => setActiveSection('rack')}
-                className={`group flex items-center justify-between gap-3 sm:gap-4 rounded-2xl p-4 sm:p-5 text-left transition-transform duration-150 cursor-pointer min-w-0 active:scale-[0.995] liquid-glass-card ${
+                className={`group flex items-center justify-between gap-3 rounded-2xl p-3.5 sm:p-4 text-left transition-transform duration-150 cursor-pointer min-w-0 active:scale-[0.995] liquid-glass-card ${
                   activeSection === 'rack'
                     ? 'border-[var(--text-primary)]/40 ring-1 ring-[var(--text-primary)]/15'
                     : 'hover:border-[var(--glass-border-hover)]'
                 }`}
               >
-                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className={`flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 ${
+                    className={`flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 ${
                       activeSection === 'rack'
                         ? 'bg-[var(--cta-bg)] text-[var(--cta-text)] shadow-[inset_0_1px_0_rgba(255,255,255,0.22),0_6px_16px_-6px_rgba(15,23,42,0.35)]'
                         : 'liquid-glass-chip text-[var(--text-secondary)]'
                     }`}
                   >
-                    <Layers className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+                    <Layers className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <span className="block text-sm sm:text-base font-extrabold tracking-tight text-[var(--text-primary)]">
+                    <span className="block text-xs sm:text-[13px] font-extrabold tracking-normal text-[var(--text-primary)]">
                       RACK PRICE LABELS
                     </span>
-                    <span className="mt-0.5 block text-xs text-[var(--text-muted)] tabular-nums">
-                      1.5&quot; × 1&quot; · Black &amp; White · 40 per A4 page
+                    <span className="mt-0.5 block text-[11px] text-[var(--text-muted)] tabular-nums">
+                      1.5&quot; × 1&quot; · B&amp;W · 40/page
                     </span>
                   </div>
                 </div>
-                <span className="text-lg font-bold text-[var(--text-primary)] tabular-nums shrink-0">
+                <span className="text-base sm:text-lg font-bold text-[var(--text-primary)] tabular-nums shrink-0">
                   {racks.length}
                 </span>
               </button>
@@ -774,32 +879,32 @@ export default function App() {
                 role="tab"
                 aria-selected={activeSection === 'newArrival'}
                 onClick={() => setActiveSection('newArrival')}
-                className={`group flex items-center justify-between gap-3 sm:gap-4 rounded-2xl p-4 sm:p-5 text-left transition-transform duration-150 cursor-pointer min-w-0 active:scale-[0.995] liquid-glass-card ${
+                className={`group flex items-center justify-between gap-3 rounded-2xl p-3.5 sm:p-4 text-left transition-transform duration-150 cursor-pointer min-w-0 active:scale-[0.995] liquid-glass-card ${
                   activeSection === 'newArrival'
                     ? 'border-[#FACC15]/70 ring-1 ring-[#FACC15]/30'
                     : 'hover:border-[var(--glass-border-hover)]'
                 }`}
               >
-                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className={`flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 ${
+                    className={`flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 ${
                       activeSection === 'newArrival'
                         ? 'bg-[#0B1F4D] text-[#FACC15] border border-[#FACC15]/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_8px_20px_-6px_rgba(11,31,77,0.65)]'
                         : 'bg-[#0B1F4D]/85 border border-[#FACC15]/40 text-[#FACC15] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]'
                     }`}
                   >
-                    <Sparkles className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+                    <Sparkles className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <span className="block text-sm sm:text-base font-extrabold tracking-tight text-[var(--text-primary)]">
+                    <span className="block text-xs sm:text-[13px] font-extrabold tracking-normal text-[var(--text-primary)]">
                       NEW ARRIVAL LABELS
                     </span>
-                    <span className="mt-0.5 block text-xs text-[var(--text-muted)] tabular-nums">
-                      2&quot; × 2&quot; · Navy &amp; Yellow · 15 per A4 page
+                    <span className="mt-0.5 block text-[11px] text-[var(--text-muted)] tabular-nums">
+                      2&quot; × 2&quot; · Navy &amp; Gold · 15/page
                     </span>
                   </div>
                 </div>
-                <span className="text-lg font-bold text-[var(--text-primary)] tabular-nums shrink-0">
+                <span className="text-base sm:text-lg font-bold text-[var(--text-primary)] tabular-nums shrink-0">
                   {newArrivals.length}
                 </span>
               </button>
@@ -809,39 +914,76 @@ export default function App() {
                 role="tab"
                 aria-selected={activeSection === 'discountRack'}
                 onClick={() => setActiveSection('discountRack')}
-                className={`group flex items-center justify-between gap-3 sm:gap-4 rounded-2xl p-4 sm:p-5 text-left transition-transform duration-150 cursor-pointer min-w-0 active:scale-[0.995] liquid-glass-card ${
+                className={`group flex items-center justify-between gap-3 rounded-2xl p-3.5 sm:p-4 text-left transition-transform duration-150 cursor-pointer min-w-0 active:scale-[0.995] liquid-glass-card ${
                   activeSection === 'discountRack'
                     ? 'border-[#FACC15]/80 ring-1 ring-[#D91A22]/35'
                     : 'hover:border-[var(--glass-border-hover)]'
                 }`}
               >
-                <div className="flex items-center gap-3.5 sm:gap-4 min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className={`flex h-11 w-11 sm:h-12 sm:w-12 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 ${
+                    className={`flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 ${
                       activeSection === 'discountRack'
                         ? 'bg-[#FACC15] text-[#D91A22] border-2 border-[#D91A22] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-6px_rgba(250,204,21,0.45)]'
                         : 'bg-[#FACC15]/90 border border-[#D91A22]/60 text-[#D91A22] shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]'
                     }`}
                   >
-                    <Percent className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+                    <Percent className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <div className="min-w-0">
-                    <span className="block text-sm sm:text-base font-extrabold tracking-tight text-[var(--text-primary)]">
+                    <span className="block text-xs sm:text-[13px] font-extrabold tracking-normal text-[var(--text-primary)]">
                       DISCOUNT RACK LABELS
                     </span>
-                    <span className="mt-0.5 block text-xs text-[var(--text-muted)] tabular-nums">
-                      {discountRackSpec.label} · Yellow &amp; Red · {discountRackSpec.perPage} per A4 page
+                    <span className="mt-0.5 block text-[11px] text-[var(--text-muted)] tabular-nums">
+                      {discountRackSpec.label} · Yellow &amp; Red · {discountRackSpec.perPage}/page
                     </span>
                   </div>
                 </div>
-                <span className="text-lg font-bold text-[var(--text-primary)] tabular-nums shrink-0">
+                <span className="text-base sm:text-lg font-bold text-[var(--text-primary)] tabular-nums shrink-0">
                   {discountRacks.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                data-testid="tab-box-labels"
+                aria-selected={activeSection === 'box'}
+                onClick={() => setActiveSection('box')}
+                className={`group flex items-center justify-between gap-3 rounded-2xl p-3.5 sm:p-4 text-left transition-transform duration-150 cursor-pointer min-w-0 active:scale-[0.995] liquid-glass-card ${
+                  activeSection === 'box'
+                    ? 'border-[var(--text-primary)]/50 ring-1 ring-[var(--text-primary)]/20'
+                    : 'hover:border-[var(--glass-border-hover)]'
+                }`}
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl transition-transform duration-150 ${
+                      activeSection === 'box'
+                        ? 'bg-white text-[#0F172A] border-2 border-[#0F172A] shadow-sm'
+                        : 'bg-white/90 text-[#0F172A] border border-slate-400/60'
+                    }`}
+                  >
+                    <Package className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="block text-xs sm:text-[13px] font-extrabold tracking-normal text-[var(--text-primary)]">
+                      BOX LABELS
+                    </span>
+                    <span className="mt-0.5 block text-[11px] text-[var(--text-muted)] tabular-nums">
+                      {boxConfig.paperSize} {boxConfig.orientation === 'landscape' ? 'Landscape' : 'Portrait'} · {boxGeometry.labelsPerPage}/page
+                    </span>
+                  </div>
+                </div>
+                <span className="text-base sm:text-lg font-bold text-[var(--text-primary)] tabular-nums shrink-0">
+                  {boxTotalLabels}
                 </span>
               </button>
             </div>
 
-            {/* Print & Formatting Toolbar */}
-            <div className="relative z-20 mt-4 rounded-2xl liquid-glass-panel px-3.5 py-3.5 sm:px-4 sm:py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-2">
+            {/* Print & Formatting Toolbar (Price Label sections only) */}
+            {activeSection !== 'box' && (
+              <div className="relative z-20 mt-4 rounded-2xl liquid-glass-panel px-3.5 py-3.5 sm:px-4 sm:py-3 flex flex-col xl:flex-row xl:items-center justify-between gap-2">
               <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1.5 w-full xl:w-auto">
                 <button
                   type="button"
@@ -955,6 +1097,7 @@ export default function App() {
                 </button>
               </div>
             </div>
+            )}
 
             {/* Validation Alert Banner */}
             <AnimatePresence>
@@ -1043,7 +1186,7 @@ export default function App() {
                     onOpenBulkPaste={() => setBulkPasteOpen(true)}
                   />
                 </motion.div>
-              ) : (
+              ) : activeSection === 'discountRack' ? (
                 <motion.div
                   key="discount-rack-workspace"
                   initial={{ opacity: 0, y: 8 }}
@@ -1061,6 +1204,21 @@ export default function App() {
                     onRemoveDiscountRack={handleRemoveDiscountRack}
                     onChangeDiscountRackSize={handleChangeDiscountRackSize}
                     onOpenBulkPaste={() => setBulkPasteOpen(true)}
+                  />
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="box-label-workspace"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                >
+                  <BoxLabelWorkspace
+                    config={boxConfig}
+                    onChangeConfig={setBoxConfig}
+                    onResetConfig={() => setBoxConfig(createDefaultBoxLabelConfig())}
+                    onPrintBoxLabels={handlePrintBoxLabels}
                   />
                 </motion.div>
               )}
@@ -1099,7 +1257,7 @@ export default function App() {
       {/* Bulk Paste Multi-Product Modal */}
       <BulkPasteModal
         open={bulkPasteOpen}
-        mode={activeSection}
+        mode={activeSection === 'box' ? 'offer' : activeSection}
         onAddOffers={handleBulkAddOffers}
         onAddRacks={handleBulkAddRacks}
         onAddNewArrivals={handleBulkAddNewArrivals}
@@ -1107,7 +1265,7 @@ export default function App() {
         onClose={() => setBulkPasteOpen(false)}
       />
 
-      {/* Exact Physical A4 Print Layout (visible only during printing) */}
+      {/* Exact Physical A4 Print Layout for Price Labels (visible only during price-label printing) */}
       <PrintSheetRenderer
         offers={offers}
         racks={racks}
@@ -1115,6 +1273,14 @@ export default function App() {
         discountRacks={discountRacks}
         scope={printScope}
         settings={settings}
+      />
+
+      {/* Exact Physical Print Layout for Box Labels (visible only during box-label printing) */}
+      <BoxLabelPrintRenderer
+        active={printMode === 'box'}
+        config={boxConfig}
+        pages={boxPrintPages}
+        geometry={boxGeometry}
       />
       </div>
     </MotionConfig>

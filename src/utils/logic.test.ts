@@ -840,3 +840,162 @@ test('hardened numeric parsers handle MVR/thousands commas and reject scientific
   assert.equal(offerWithNumericName.entries[0].wasPrice, '50.00');
   assert.equal(offerWithNumericName.entries[0].nowPrice, '39.00');
 });
+
+import {
+  BOX_CONFIG_STORAGE_KEY,
+  buildBoxLabelItems,
+  buildBoxLabelPages,
+  calculateBoxPageGeometry,
+  createDefaultBoxLabelConfig,
+  formatBoxNumberText,
+  isBoxLabelConfigValid,
+  loadBoxLabelConfig,
+  saveBoxLabelConfig,
+  validateBoxLabelConfig,
+} from './boxLabels';
+
+test('Box Labels default configuration generates 24 labels across 8 A4 landscape pages (3 per page)', () => {
+  const def = createDefaultBoxLabelConfig();
+  assert.equal(def.organizationName, 'POLICE SHOP ADDU');
+  assert.equal(def.location, '(NCPLE, S. Hithadhoo)');
+  assert.equal(def.contactNumber, '7935976');
+  assert.equal(def.additionalLine, '');
+  assert.equal(def.startingBoxNumber, '1');
+  assert.equal(def.totalBoxes, '24');
+  assert.equal(def.numberFormat, 'Box {number}/{total}');
+  assert.equal(def.labelsPerPage, '3');
+  assert.equal(def.paperSize, 'A4');
+  assert.equal(def.orientation, 'landscape');
+  assert.equal(def.marginMm, '10');
+  assert.deepEqual(def.fontSizes, {
+    organizationName: 18,
+    location: 13,
+    contactNumber: 12,
+    boxNumber: 16,
+    additionalLine: 12,
+  });
+
+  assert.equal(isBoxLabelConfigValid(def), true);
+
+  const items = buildBoxLabelItems(def);
+  assert.equal(items.length, 24);
+  assert.equal(items[0].formattedBoxNumber, 'Box 1/24');
+  assert.equal(items[23].formattedBoxNumber, 'Box 24/24');
+
+  const pages = buildBoxLabelPages(def);
+  assert.equal(pages.length, 8);
+  assert.ok(pages.every((p) => p.items.length === 3));
+
+  const geom = calculateBoxPageGeometry(def);
+  assert.equal(geom.pageWidthMm, 297);
+  assert.equal(geom.pageHeightMm, 210);
+  assert.equal(geom.printableWidthMm, 277);
+  assert.equal(geom.printableHeightMm, 190);
+});
+
+test('Box Labels handles different starting box numbers, labels per page, and incomplete final pages', () => {
+  const startAt10 = {
+    ...createDefaultBoxLabelConfig(),
+    startingBoxNumber: '10',
+    totalBoxes: '24',
+    labelsPerPage: '3',
+  };
+  const items10 = buildBoxLabelItems(startAt10);
+  assert.equal(items10.length, 24);
+  assert.equal(items10[0].formattedBoxNumber, 'Box 10/24');
+  assert.equal(items10[23].formattedBoxNumber, 'Box 33/24');
+
+  const fourPerPage = {
+    ...createDefaultBoxLabelConfig(),
+    totalBoxes: '24',
+    labelsPerPage: '4',
+  };
+  const pages4 = buildBoxLabelPages(fourPerPage);
+  assert.equal(pages4.length, 6);
+  assert.ok(pages4.every((p) => p.items.length === 4));
+
+  const partialFinal = {
+    ...createDefaultBoxLabelConfig(),
+    totalBoxes: '25',
+    labelsPerPage: '3',
+  };
+  const pages25 = buildBoxLabelPages(partialFinal);
+  assert.equal(pages25.length, 9);
+  for (let i = 0; i < 8; i++) {
+    assert.equal(pages25[i].items.length, 3);
+  }
+  assert.equal(pages25[8].items.length, 1);
+  assert.equal(pages25[8].items[0].formattedBoxNumber, 'Box 25/25');
+});
+
+test('Box Labels formats custom templates, validates inputs strictly, calculates Letter/Portrait geometry, and persists independently', () => {
+  assert.equal(
+    formatBoxNumberText('CARTON {number} OF {total}', 5, 24, 'POLCO'),
+    'CARTON 5 OF 24'
+  );
+  assert.equal(
+    formatBoxNumberText('{name} – BOX {number}/{total}', 2, 10, 'WAREHOUSE A'),
+    'WAREHOUSE A – BOX 2/10'
+  );
+
+  const badWhitespaceOrg = {
+    ...createDefaultBoxLabelConfig(),
+    organizationName: '   ',
+  };
+  assert.ok(validateBoxLabelConfig(badWhitespaceOrg).organizationName);
+  assert.equal(isBoxLabelConfigValid(badWhitespaceOrg), false);
+
+  const badFormat = {
+    ...createDefaultBoxLabelConfig(),
+    numberFormat: 'BOX NO.',
+  };
+  assert.ok(validateBoxLabelConfig(badFormat).numberFormat);
+
+  const badFontAndCounts = {
+    ...createDefaultBoxLabelConfig(),
+    startingBoxNumber: '1.5',
+    totalBoxes: '0',
+    labelsPerPage: '0',
+    fontSizes: {
+      ...createDefaultBoxLabelConfig().fontSizes,
+      organizationName: 80,
+      boxNumber: 3,
+    },
+  };
+  const errs = validateBoxLabelConfig(badFontAndCounts);
+  assert.ok(errs.startingBoxNumber);
+  assert.ok(errs.totalBoxes);
+  assert.ok(errs.labelsPerPage);
+  assert.ok(errs.fontSizes?.organizationName);
+  assert.ok(errs.fontSizes?.boxNumber);
+
+  const letterPortraitGeom = calculateBoxPageGeometry({
+    ...createDefaultBoxLabelConfig(),
+    paperSize: 'Letter',
+    orientation: 'portrait',
+    marginMm: '12',
+  });
+  assert.equal(letterPortraitGeom.pageWidthMm, 215.9);
+  assert.equal(letterPortraitGeom.pageHeightMm, 279.4);
+  assert.equal(letterPortraitGeom.marginMm, 12);
+
+  const storeMap = new Map<string, string>();
+  const mockStorage = {
+    getItem: (k: string) => storeMap.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      storeMap.set(k, v);
+    },
+  };
+  const customConfig = {
+    ...createDefaultBoxLabelConfig(),
+    organizationName: 'POLCO CENTRAL',
+    totalBoxes: '12',
+    labelsPerPage: '4',
+  };
+  saveBoxLabelConfig(customConfig, mockStorage);
+  assert.ok(storeMap.has(BOX_CONFIG_STORAGE_KEY));
+  const reloaded = loadBoxLabelConfig(mockStorage);
+  assert.equal(reloaded.organizationName, 'POLCO CENTRAL');
+  assert.equal(reloaded.totalBoxes, '12');
+  assert.equal(reloaded.labelsPerPage, '4');
+});
